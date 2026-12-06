@@ -1,0 +1,71 @@
+name: FitHub
+options:
+  bundleIdPrefix: com.fithub
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    # Poné acá tu Team ID de Apple (o elegilo en Xcode > Signing & Capabilities)
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+
+targets:
+  FitHub:
+    type: application
+    platform: iOS
+    sources:
+      - FitHub
+      - Shared
+    dependencies:
+      - target: FitHubWidgets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fithub.app
+        TARGETED_DEVICE_FAMILY: "1"
+    entitlements:
+      path: FitHub/FitHub.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.fithub.app
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+    info:
+      path: FitHub/Info.plist
+      properties:
+        CFBundleDisplayName: FitHub
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIBackgroundModes:
+          - location
+        NSLocationWhenInUseUsageDescription: "FitHub usa tu ubicación para registrar tus caminatas, carreras y recorridos."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "FitHub usa tu ubicación en segundo plano para grabar tus recorridos y detectar automáticamente cuándo llegás y salís del gimnasio."
+        NSHealthShareUsageDescription: "FitHub lee tus pasos y calorías activas para mostrarte tu resumen diario."
+        NSHealthUpdateUsageDescription: "FitHub guarda tus entrenamientos y recorridos en Apple Salud."
+        NSMotionUsageDescription: "FitHub cuenta tus pasos con el sensor de movimiento del iPhone."
+        NSCameraUsageDescription: "FitHub usa la cámara para fotografiar tus comidas y analizar sus calorías."
+
+  FitHubWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - FitHubWidgets
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fithub.app.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+    entitlements:
+      path: FitHubWidgets/FitHubWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.fithub.app
+    info:
+      path: FitHubWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: FitHub
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
