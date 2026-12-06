@@ -30,7 +30,7 @@ enum Demo {
         }
         func workout(_ kind: ActivityKind, _ start: Date, _ km: Double, _ seconds: Double) {
             context.insert(Workout(kind: kind, startDate: start, endDate: start.addingTimeInterval(seconds),
-                                   distanceMeters: km * 1000, movingSeconds: seconds, calories: km * 60,
+                                   distanceMeters: km * 1000, movingSeconds: seconds, calories: km * 30,
                                    elevationGain: 14, route: []))
         }
         func visit(_ daysAgo: Int, _ hour: Int, _ minute: Int, _ length: Double, auto: Bool) {

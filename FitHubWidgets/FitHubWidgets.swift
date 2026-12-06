@@ -41,7 +41,7 @@ struct CalorieWidgetView: View {
             Gauge(value: min(s.progress, 1)) {
                 Text("kcal")
             } currentValueLabel: {
-                Text("\(Int(s.caloriesIn))")
+                Text(verbatim: "\(Int(s.caloriesIn))")
             }
             .gaugeStyle(.accessoryCircularCapacity)
 
@@ -50,11 +50,11 @@ struct CalorieWidgetView: View {
                 Text("Calorías de hoy").font(.headline)
                 Gauge(value: min(s.progress, 1)) { EmptyView() }
                     .gaugeStyle(.accessoryLinearCapacity)
-                Text("\(Int(s.caloriesIn)) / \(Int(s.calorieGoal)) kcal").font(.caption)
+                Text(verbatim: "\(Int(s.caloriesIn)) / \(Int(s.calorieGoal)) kcal").font(.caption)
             }
 
         case .accessoryInline:
-            Text("\(Int(s.caloriesIn)) de \(Int(s.calorieGoal)) kcal")
+            Text(verbatim: "\(Int(s.caloriesIn)) de \(Int(s.calorieGoal)) kcal")
 
         case .systemMedium:
             HStack(spacing: 16) {
@@ -64,7 +64,7 @@ struct CalorieWidgetView: View {
                         Ic("flame", 14).foregroundStyle(Theme.green)
                         Text("Quedan").foregroundStyle(sub)
                         Spacer()
-                        Text("\(max(Int(s.remaining), 0)) kcal").bold()
+                        Text(verbatim: "\(max(Int(s.remaining), 0)) kcal").bold()
                     }
                     .font(.system(size: 12))
                     macro("Proteína", s.protein, s.proteinGoal, Theme.pink)
@@ -83,7 +83,7 @@ struct CalorieWidgetView: View {
             DayRings(kcal: s.progress, protein: s.proteinProgress, carbs: s.carbsProgress, fat: s.fatProgress,
                      full: true, animated: false)
             VStack(spacing: 0) {
-                Text("\(Int(s.caloriesIn))")
+                Text(verbatim: "\(Int(s.caloriesIn))")
                     .font(.system(size: numberSize, weight: .heavy))
                     .minimumScaleFactor(0.6)
                 Text(label).font(.system(size: 10)).foregroundStyle(sub)
@@ -97,7 +97,7 @@ struct CalorieWidgetView: View {
             HStack {
                 Text(name).foregroundStyle(sub)
                 Spacer()
-                Text("\(Int(v))/\(Int(goal)) g").fontWeight(.semibold)
+                Text(verbatim: "\(Int(v))/\(Int(goal)) g").fontWeight(.semibold)
             }
             .font(.system(size: 11))
             GeometryReader { g in

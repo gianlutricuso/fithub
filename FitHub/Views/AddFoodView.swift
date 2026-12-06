@@ -97,10 +97,9 @@ struct AddFoodView: View {
                         IconText(icon: "sparkle", text: loading ? "Analizando…" : "Analizar con IA")
                     }
                     .buttonStyle(AIButtonStyle())
-                    .disabled(!canAnalyze)
-                    .opacity(canAnalyze || loading ? 1 : 0.35)
+                    .disabled(loading)
 
-                    Text(hasKey ? "con Claude \(modelName)" : "Para analizar cargá tu API key de Claude en Cuenta.")
+                    Text(verbatim: hasKey ? "con Claude \(modelName)" : "Para analizar cargá tu API key de Claude en Cuenta.")
                         .font(.system(size: 12)).foregroundStyle(Theme.sub)
                         .multilineTextAlignment(.center)
                         .padding(.top, -6)
@@ -246,7 +245,7 @@ struct AddFoodView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(items[i].name).font(.system(size: 16, weight: .semibold))
                                 if let g = items[i].grams {
-                                    Text("\(Int(g)) g aprox.").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                                    Text(verbatim: "\(Int(g)) g aprox.").font(.system(size: 12)).foregroundStyle(Theme.sub)
                                 }
                             }
                             Spacer()
@@ -273,7 +272,7 @@ struct AddFoodView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(notes).font(.system(size: 13)).foregroundStyle(Theme.sub).lineSpacing(3)
                         if let c = analysis?.confidence {
-                            Text("Confianza: \(c).").font(.system(size: 13, weight: .bold))
+                            Text(verbatim: "Confianza: \(c).").font(.system(size: 13, weight: .bold))
                         }
                     }
                     Spacer(minLength: 0)
@@ -324,6 +323,10 @@ struct AddFoodView: View {
     @MainActor
     private func analyze() {
         typing = false
+        guard canAnalyze else {
+            errorText = hasKey ? "Sacá una foto o escribí qué comiste." : "Cargá tu API key de Claude en Cuenta."
+            return
+        }
         loading = true
         errorText = nil
         let currentText = text, currentImage = image, currentModel = profile.model

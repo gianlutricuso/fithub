@@ -77,7 +77,7 @@ struct CoachView: View {
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 4)
-                Text("Objetivo: \(p.goal.title.lowercased())").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                Text(verbatim: "Objetivo: \(p.goal.title.lowercased())").font(.system(size: 12)).foregroundStyle(Theme.sub)
             }
             .padding(.top, 8).padding(.bottom, 4)
             .rise(0)
@@ -117,7 +117,7 @@ struct CoachView: View {
 
             HStack(spacing: 8) {
                 Ic("sparkle", 14).foregroundStyle(Theme.pink)
-                Text(r.byAI ? "Generado por Claude \(modelName) con tus datos de la semana"
+                Text(verbatim: r.byAI ? "Generado por Claude \(modelName) con tus datos de la semana"
                             : "Calculado con tus números de la semana")
             }
             .font(.system(size: 12)).foregroundStyle(Theme.sub)
@@ -162,7 +162,7 @@ struct CoachView: View {
             HStack {
                 Text("Calorías por día").font(.system(size: 14, weight: .bold))
                 Spacer()
-                Text("\(w.inRange)/7 en tu meta").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                Text(verbatim: "\(w.inRange)/7 en tu meta").font(.system(size: 12)).foregroundStyle(Theme.sub)
             }
             HStack(spacing: 8) {
                 ForEach(w.days) { d in

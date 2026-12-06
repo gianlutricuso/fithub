@@ -69,8 +69,8 @@ struct TodayView: View {
                     AnimatedNumber(value: s.caloriesIn.rounded())
                         .font(.system(size: 40, weight: .heavy))
                         .tracking(-0.5)
-                    Text("de \(Int(plan.kcal)) kcal").font(.system(size: 12)).foregroundStyle(Theme.sub)
-                    Text(left >= 0 ? "Quedan \(Int(left))" : "Te pasaste \(Int(-left))")
+                    Text(verbatim: "de \(Int(plan.kcal)) kcal").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                    Text(verbatim: left >= 0 ? "Quedan \(Int(left))" : "Te pasaste \(Int(-left))")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(left >= 0 ? Theme.green : Theme.orange)
                         .padding(.top, 3)
@@ -120,7 +120,7 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Estás en el gimnasio").font(.system(size: 16, weight: .bold))
                     TimelineView(.periodic(from: .now, by: 30)) { _ in
-                        Text("Desde las \(Fmt.clock(start)) · \(Fmt.minutes(Date().timeIntervalSince(start) / 60))")
+                        Text(verbatim: "Desde las \(Fmt.clock(start)) · \(Fmt.minutes(Date().timeIntervalSince(start) / 60))")
                             .font(.system(size: 13)).foregroundStyle(Theme.sub)
                     }
                 }
@@ -207,7 +207,7 @@ struct CoachCard: View {
                         .shadow(color: Theme.magenta.opacity(0.4), radius: 8, y: 4)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Coach IA").font(.system(size: 16, weight: .bold))
-                        Text("Tu semana · \(score)/100").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                        Text(verbatim: "Tu semana · \(score)/100").font(.system(size: 12)).foregroundStyle(Theme.sub)
                     }
                     Spacer()
                     Ic("chev", 18).foregroundStyle(Theme.faint)
@@ -231,7 +231,7 @@ struct CoachCard: View {
                 if report.tips.count > 1 {
                     HStack(spacing: 6) {
                         ForEach(report.tips.dropFirst()) { t in Circle().fill(t.color).frame(width: 7, height: 7) }
-                        Text(report.tips.count == 2 ? "1 tip más" : "\(report.tips.count - 1) tips más")
+                        Text(verbatim: report.tips.count == 2 ? "1 tip más" : "\(report.tips.count - 1) tips más")
                             .font(.system(size: 12)).foregroundStyle(Theme.sub)
                             .padding(.leading, 2)
                     }

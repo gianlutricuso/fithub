@@ -95,7 +95,7 @@ struct AccountView: View {
             VStack(alignment: .leading, spacing: 3) {
                 TextField("Tu nombre", text: $p.name)
                     .font(.system(size: 19, weight: .bold))
-                Text("\(p.isMale ? "Hombre" : "Mujer") · \(p.age) años · \(p.height) cm · \(Int(p.weight)) kg")
+                Text(verbatim: "\(p.isMale ? "Hombre" : "Mujer") · \(p.age) años · \(p.height) cm · \(Int(p.weight)) kg")
                     .font(.system(size: 13)).foregroundStyle(Theme.sub)
             }
         }
@@ -151,7 +151,7 @@ struct AccountView: View {
                 planMacro("Grasas", plan.fat, Theme.blue)
             }
             if !p.manual {
-                Text("Metabolismo basal \(Int(c.bmr)) kcal · Gasto total \(Int(c.tdee)) kcal · \(p.goal.detail.lowercased()) · proteína \(String(format: "%.1f", p.goal.proteinPerKg)) g por kg")
+                Text(verbatim: "Metabolismo basal \(Int(c.bmr)) kcal · Gasto total \(Int(c.tdee)) kcal · \(p.goal.detail.lowercased()) · proteína \(String(format: "%.1f", p.goal.proteinPerKg)) g por kg")
                     .font(.system(size: 12)).foregroundStyle(Theme.sub).fixedSize(horizontal: false, vertical: true)
             }
             Hairline()
@@ -185,7 +185,7 @@ struct AccountView: View {
                                      minus: { p.customFat = max(0, p.customFat - 5); changed() },
                                      plus: { p.customFat += 5; changed() })
                     }
-                    Button("Volver al cálculo automático (\(Int(c.kcal)) kcal)") {
+                    Button(String("Volver al cálculo automático (\(Int(c.kcal)) kcal)")) {
                         withAnimation(spring) { p.manual = false }
                         changed()
                     }

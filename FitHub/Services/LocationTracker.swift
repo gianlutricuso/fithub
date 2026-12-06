@@ -55,6 +55,11 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     // MARK: Control
 
+    /// Para centrar el mapa en tu posición al abrir Entrenar.
+    func askPermission() {
+        if authStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
+    }
+
     func start(kind: ActivityKind) {
         guard state == .idle else { return }
         self.kind = kind

@@ -47,12 +47,25 @@ extension View {
             .scrollIndicators(.hidden)
             .defaultScrollAnchor(Demo.scrolledDown ? .bottom : nil)
             .background(AppBackground())
+            .overlay(alignment: .top) { StatusBarFade() }
             .toolbar(.hidden, for: .navigationBar)
     }
 
     /// Márgenes del contenido de una pantalla.
     func page() -> some View {
         self.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 110)
+    }
+}
+
+/// Oscurece suavemente lo que pasa por debajo de la barra de estado.
+struct StatusBarFade: View {
+    var body: some View {
+        GeometryReader { g in
+            LinearGradient(colors: [.black.opacity(0.92), .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: g.safeAreaInsets.top + 8)
+                .offset(y: -g.safeAreaInsets.top)
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -393,6 +406,7 @@ struct CountingText: View, Animatable {
         f.minimumFractionDigits = decimals
         f.maximumFractionDigits = decimals
         f.usesGroupingSeparator = grouped
+        f.decimalSeparator = "."
         return f.string(from: NSNumber(value: v)) ?? "\(Int(v))"
     }
 }
@@ -503,7 +517,7 @@ struct MacroColumn: View {
             }
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 AnimatedNumber(value: value).font(.system(size: 17, weight: .bold))
-                Text("/ \(Int(goal)) g").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.sub)
+                Text(verbatim: "/ \(Int(goal)) g").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.sub)
             }
             .lineLimit(1).minimumScaleFactor(0.7)
             ProgressBar(value: goal > 0 ? value / goal : 0, color: color)
@@ -557,12 +571,12 @@ struct WorkoutRow: View {
             IconChip(icon: workout.kind.icon, color: Theme.green, iconSize: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(workout.kind.title).font(.system(size: 16, weight: .semibold))
-                Text("\(Fmt.day(workout.startDate)) · \(Fmt.clock(workout.startDate))")
+                Text(verbatim: "\(Fmt.day(workout.startDate)) · \(Fmt.clock(workout.startDate))")
                     .font(.system(size: 13)).foregroundStyle(Theme.sub)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text("\(Fmt.km(workout.distanceMeters)) km").font(.system(size: 16, weight: .bold).monospacedDigit())
+                Text(verbatim: "\(Fmt.km(workout.distanceMeters)) km").font(.system(size: 16, weight: .bold).monospacedDigit())
                 Text(Fmt.duration(workout.movingSeconds)).font(.system(size: 13).monospacedDigit()).foregroundStyle(Theme.sub)
             }
             Ic("chev", 16).foregroundStyle(Theme.faint)

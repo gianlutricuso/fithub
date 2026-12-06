@@ -46,7 +46,7 @@ struct HistoryView: View {
                 .frame(height: 150)
                 .padding(.vertical, 6)
             } header: {
-                Text("Últimos 7 días · \(String(format: "%.1f", weekKm)) km")
+                Text(verbatim: "Últimos 7 días · \(String(format: "%.1f", weekKm)) km")
             }
             .listRowBackground(Color.white.opacity(0.06))
 

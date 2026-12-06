@@ -48,14 +48,14 @@ struct FoodView: View {
         return HStack(spacing: 16) {
             ZStack {
                 DayRings(kcal: plan.kcal > 0 ? total / plan.kcal : 0, full: false)
-                Text("\(plan.kcal > 0 ? Int((total / plan.kcal * 100).rounded()) : 0)%")
+                Text(verbatim: "\(plan.kcal > 0 ? Int((total / plan.kcal * 100).rounded()) : 0)%")
                     .font(.system(size: 18, weight: .heavy).monospacedDigit())
             }
             .frame(width: 96, height: 96)
             VStack(alignment: .leading, spacing: 0) {
-                Text(left >= 0 ? "Quedan \(Int(left)) kcal" : "Excedido \(Int(-left)) kcal")
+                Text(verbatim: left >= 0 ? "Quedan \(Int(left)) kcal" : "Excedido \(Int(-left)) kcal")
                     .font(.system(size: 17, weight: .bold))
-                Text("Meta: \(profile.goal.title.lowercased())")
+                Text(verbatim: "Meta: \(profile.goal.title.lowercased())")
                     .font(.system(size: 13)).foregroundStyle(Theme.sub)
                     .padding(.top, 2).padding(.bottom, 10)
                 HStack(spacing: 12) {
@@ -157,7 +157,7 @@ struct FoodRow: View {
                     Text(entry.name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
                     if entry.viaClaude { Ic("sparkle", 14).foregroundStyle(Theme.pink) }
                 }
-                Text("\(entry.meal) · P \(Int(entry.protein)) · C \(Int(entry.carbs)) · G \(Int(entry.fat))")
+                Text(verbatim: "\(entry.meal) · P \(Int(entry.protein)) · C \(Int(entry.carbs)) · G \(Int(entry.fat))")
                     .font(.system(size: 12)).foregroundStyle(Theme.sub).lineLimit(1)
             }
             Spacer(minLength: 4)

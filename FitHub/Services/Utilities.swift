@@ -33,6 +33,11 @@ enum Fmt {
         return String(format: "%d:%02d", Int(p) / 60, Int(p) % 60)
     }
     static func kcal(_ v: Double) -> String { "\(Int(v.rounded()))" }
+    /// "3h 5m"
+    static func short(_ m: Double) -> String {
+        let t = Int(m.rounded())
+        return t >= 60 ? "\(t / 60)h \(t % 60)m" : "\(t) min"
+    }
     static func minutes(_ m: Double) -> String {
         let t = Int(m.rounded())
         return t >= 60 ? "\(t / 60) h \(t % 60) min" : "\(t) min"

@@ -10,6 +10,8 @@ struct TrackView: View {
     @State private var savedWorkout: Workout?
     @State private var confirmStop = false
     @State private var tooShort = false
+    @State private var camera = MapCameraPosition.userLocation(fallback: .automatic)
+    @State private var liveCamera = MapCameraPosition.userLocation(fallback: .automatic)
 
     static let mapStyle = MapStyle.standard(elevation: .flat, emphasis: .muted,
                                             pointsOfInterest: .excludingAll, showsTraffic: false)
@@ -20,6 +22,7 @@ struct TrackView: View {
                 if t.state == .idle { idleView } else { activeView }
             }
             .screen()
+            .onAppear { if !Demo.active { t.askPermission() } }
             .sheet(item: $savedWorkout) { w in
                 NavigationStack { WorkoutDetailView(workout: w, isSummary: true) }
             }
@@ -42,7 +45,7 @@ struct TrackView: View {
                             selection: $kind)
                     .rise(1)
 
-                Map { UserAnnotation() }
+                Map(position: $camera) { UserAnnotation() }
                     .mapStyle(Self.mapStyle)
                     .mapControls { MapUserLocationButton() }
                     .frame(height: 220)
@@ -92,7 +95,7 @@ struct TrackView: View {
             HStack {
                 Text("Últimos 7 días").font(.system(size: 16, weight: .bold))
                 Spacer()
-                Text("\(CountingText.format(total, decimals: 1, grouped: false)) km")
+                Text(verbatim: "\(CountingText.format(total, decimals: 1, grouped: false)) km")
                     .font(.system(size: 16, weight: .bold).monospacedDigit())
                     .foregroundStyle(Theme.green)
             }
@@ -134,7 +137,7 @@ struct TrackView: View {
                              kickerColor: t.state == .running ? Theme.green : Theme.orange,
                              live: t.state == .running)
 
-                Map {
+                Map(position: $liveCamera) {
                     UserAnnotation()
                     if t.coordinates.count > 1 {
                         MapPolyline(coordinates: t.coordinates)

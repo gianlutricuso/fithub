@@ -33,9 +33,9 @@ struct GymView: View {
                     HStack(spacing: 0) {
                         weekCell("\(weekVisits.count)", "visitas")
                         VerticalHairline(height: 36)
-                        weekCell(Fmt.minutes(weekMinutes), "total")
+                        weekCell(Fmt.short(weekMinutes), "total")
                         VerticalHairline(height: 36)
-                        weekCell(weekVisits.isEmpty ? "–" : Fmt.minutes(weekMinutes / Double(weekVisits.count)), "promedio")
+                        weekCell(weekVisits.isEmpty ? "–" : "\(Int((weekMinutes / Double(weekVisits.count)).rounded())) min", "promedio")
                     }
                     .glass()
                     .rise(3)
@@ -60,7 +60,7 @@ struct GymView: View {
                         .font(.system(size: 52, weight: .heavy).monospacedDigit())
                         .tracking(-0.5)
                 }
-                Text("Llegaste a las \(Fmt.clock(start))").font(.system(size: 13)).foregroundStyle(Theme.sub)
+                Text(verbatim: "Llegaste a las \(Fmt.clock(start))").font(.system(size: 13)).foregroundStyle(Theme.sub)
                     .padding(.bottom, 10)
                 Button { withAnimation { gym.checkOut(automatic: false) } } label: {
                     IconText(icon: "check", text: "Terminé de entrenar")
@@ -97,7 +97,7 @@ struct GymView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(configured ? gym.gymName : "Todavía sin ubicación")
                             .font(.system(size: 16, weight: .bold))
-                        Text("Radio de detección · \(Int(gym.radius)) m")
+                        Text(verbatim: "Radio de detección · \(Int(gym.radius)) m")
                             .font(.system(size: 13)).foregroundStyle(Theme.sub)
                     }
                     Spacer()
@@ -191,11 +191,11 @@ struct GymView: View {
                     IconChip(icon: v.automatic ? "pin" : "clock", color: Theme.purple)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Fmt.day(v.arrival)).font(.system(size: 16, weight: .semibold))
-                        Text("\(Fmt.clock(v.arrival)) – \(v.departure.map { Fmt.clock($0) } ?? "en curso")")
+                        Text(verbatim: "\(Fmt.clock(v.arrival)) – \(v.departure.map { Fmt.clock($0) } ?? "en curso")")
                             .font(.system(size: 13)).foregroundStyle(Theme.sub)
                     }
                     Spacer()
-                    Text(Fmt.minutes(v.minutes)).font(.system(size: 16, weight: .bold).monospacedDigit())
+                    Text(verbatim: "\(Int(v.minutes.rounded())) min").font(.system(size: 16, weight: .bold).monospacedDigit())
                 }
                 .padding(.vertical, 11)
                 .contentShape(Rectangle())
