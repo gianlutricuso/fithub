@@ -18,9 +18,9 @@ enum ActivityKind: String, Codable, CaseIterable, Identifiable {
     }
     var icon: String {
         switch self {
-        case .walk: return "figure.walk"
-        case .run: return "figure.run"
-        case .bike: return "figure.outdoor.cycle"
+        case .walk: return "walk"
+        case .run: return "run"
+        case .bike: return "bike"
         }
     }
     var activityType: CLActivityType {

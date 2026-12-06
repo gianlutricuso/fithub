@@ -25,7 +25,9 @@ struct RootView: View {
             .transition(.opacity)
 
             GlassTabBar(tab: $router.tab)
-                .padding(.bottom, 4)
+                .padding(.bottom, 22)
+                .ignoresSafeArea(.container, edges: .bottom)
+                .ignoresSafeArea(.keyboard)
         }
         .overlay(alignment: .top) {
             if let t = router.toast {
@@ -39,6 +41,7 @@ struct RootView: View {
         .sheet(isPresented: $router.showCoach) { CoachView() }
         .onOpenURL { url in router.handle(url.host ?? "") }
         .task {
+            if Demo.active { return }
             await health.requestAuthorization()
             if profile.remindMeals || profile.remindWater || profile.remindCoach {
                 _ = await Reminders.requestPermission()
@@ -46,6 +49,7 @@ struct RootView: View {
             WidgetBridge.refresh(context: context)
         }
         .onChange(of: phase) { _, new in
+            if Demo.active { return }
             switch new {
             case .active:
                 GymMonitor.shared.refreshOpenVisit()
@@ -59,7 +63,9 @@ struct RootView: View {
                 break
             }
         }
-        .onChange(of: profile.waterMl) { _, _ in WidgetBridge.refresh(context: context) }
+        .onChange(of: profile.waterMl) { _, _ in
+            if !Demo.active { WidgetBridge.refresh(context: context) }
+        }
     }
 }
 
@@ -71,19 +77,20 @@ struct GlassTabBar: View {
         HStack(spacing: 0) {
             ForEach(Router.Tab.allCases, id: \.self) { t in
                 Button {
-                    withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) { tab = t }
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) { tab = t }
                 } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: t.icon).font(.system(size: 19, weight: .semibold))
-                        Text(t.title).font(.system(size: 10, weight: .semibold))
+                        Ic(t.icon, 22)
+                            .foregroundStyle(tab == t ? Theme.green : Theme.faint)
+                        Text(t.title)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(tab == t ? Theme.text : Theme.faint)
                     }
-                    .foregroundStyle(tab == t ? Theme.green : Theme.sub)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background {
                         if tab == t {
                             Capsule()
-                                .fill(.white.opacity(0.1))
+                                .fill(.white.opacity(0.11))
                                 .matchedGeometryEffect(id: "indicator", in: ns)
                         }
                     }
@@ -92,10 +99,11 @@ struct GlassTabBar: View {
                 .buttonStyle(PressStyle())
             }
         }
-        .padding(5)
+        .padding(6)
+        .frame(height: 68)
+        .background(GlassSurface(radius: 34))
         .background(Capsule().fill(.ultraThinMaterial))
-        .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1))
-        .shadow(color: .black.opacity(0.5), radius: 20, y: 10)
+        .shadow(color: .black.opacity(0.45), radius: 16, y: 12)
         .padding(.horizontal, 14)
     }
 }

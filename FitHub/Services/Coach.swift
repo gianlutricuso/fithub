@@ -80,11 +80,11 @@ struct CoachTip: Codable, Hashable, Identifiable {
 
     var icon: String {
         switch category {
-        case "Comida": return "fork.knife"
-        case "Entrenamiento": return "dumbbell.fill"
-        case "Actividad": return "figure.walk"
-        case "Recuperación": return "moon.fill"
-        default: return "sparkles"
+        case "Comida": return "food"
+        case "Entrenamiento": return "dumbbell"
+        case "Actividad": return "steps"
+        case "Recuperación": return "moon"
+        default: return "sparkle"
         }
     }
     var color: Color {

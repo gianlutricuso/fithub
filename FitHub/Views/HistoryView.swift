@@ -42,7 +42,7 @@ struct HistoryView: View {
                         .foregroundStyle(LinearGradient(colors: [Theme.lime, Theme.green], startPoint: .top, endPoint: .bottom))
                         .cornerRadius(5)
                 }
-                .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow)) } }
+                .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow).locale(Fmt.locale)) } }
                 .frame(height: 150)
                 .padding(.vertical, 6)
             } header: {

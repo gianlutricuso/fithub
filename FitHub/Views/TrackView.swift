@@ -35,36 +35,18 @@ struct TrackView: View {
 
     private var idleView: some View {
         ScrollView {
-            VStack(spacing: 14) {
-                ScreenHeader(kicker: "Elegí tu actividad", title: "Entrenar").rise(0)
+            VStack(spacing: 12) {
+                ScreenHeader(kicker: t.isDenied ? "Sin permiso de ubicación" : "GPS listo", title: "Entrenar").rise(0)
 
-                HStack(spacing: 4) {
-                    ForEach(ActivityKind.allCases) { k in
-                        Button {
-                            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { kind = k }
-                        } label: {
-                            Label(k.title, systemImage: k.icon)
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(kind == k ? .black : .white)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background {
-                                    if kind == k { Capsule().fill(Theme.green) }
-                                }
-                        }
-                        .buttonStyle(PressStyle())
-                    }
-                }
-                .padding(4)
-                .glass(radius: 30, padding: 0)
-                .rise(1)
+                PillSegment(options: ActivityKind.allCases.map { (value: $0, title: $0.title, icon: String?.some($0.icon)) },
+                            selection: $kind)
+                    .rise(1)
 
                 Map { UserAnnotation() }
                     .mapStyle(Self.mapStyle)
                     .mapControls { MapUserLocationButton() }
-                    .frame(height: 280)
-                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white.opacity(0.1)))
+                    .frame(height: 220)
+                    .mapFrame()
                     .rise(2)
 
                 if t.isDenied {
@@ -81,30 +63,64 @@ struct TrackView: View {
 
                 StartButton(kind: kind) { t.start(kind: kind) }
                     .disabled(t.isDenied)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 14)
                     .rise(3)
 
-                if !workouts.isEmpty {
-                    HStack {
-                        SectionLabel("Últimos entrenamientos")
-                        NavigationLink { HistoryView() } label: {
-                            Text("Ver todo").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.green)
-                        }
-                        .padding(.top, 10)
-                    }
-                    VStack(spacing: 0) {
-                        ForEach(Array(workouts.prefix(3))) { w in
-                            NavigationLink { WorkoutDetailView(workout: w) } label: { WorkoutRow(workout: w) }
-                                .buttonStyle(.plain)
-                            if w.id != workouts.prefix(3).last?.id { Divider8() }
-                        }
-                    }
-                    .glass(padding: 12)
-                    .rise(4)
+                history
+            }
+            .page()
+        }
+    }
+
+    private var daily: [(day: Date, km: Double)] {
+        let cal = Calendar.current
+        return (0..<7).reversed().map { (off: Int) -> (day: Date, km: Double) in
+            let day = cal.startOfDay(for: cal.date(byAdding: .day, value: -off, to: .now) ?? .now)
+            let meters = workouts.filter { cal.isDate($0.startDate, inSameDayAs: day) }
+                .reduce(0.0) { $0 + $1.distanceMeters }
+            return (day: day, km: meters / 1000)
+        }
+    }
+
+    @ViewBuilder private var history: some View {
+        let days = daily
+        let total = days.reduce(0.0) { $0 + $1.km }
+
+        SectionLabel("Historial")
+
+        VStack(spacing: 10) {
+            HStack {
+                Text("Últimos 7 días").font(.system(size: 16, weight: .bold))
+                Spacer()
+                Text("\(CountingText.format(total, decimals: 1, grouped: false)) km")
+                    .font(.system(size: 16, weight: .bold).monospacedDigit())
+                    .foregroundStyle(Theme.green)
+            }
+            DayBars(bars: days.map { d in
+                DayBar(label: DayBars.label(d.day), value: d.km,
+                       colors: d.km > 0 ? [Theme.cyan, Theme.green] : [.white.opacity(0.08), .white.opacity(0.08)],
+                       glow: d.km > 0)
+            }, maxValue: max(days.map(\.km).max() ?? 0, 9), height: 72)
+        }
+        .padding(.bottom, -6)
+        .glass()
+        .rise(4)
+
+        if !workouts.isEmpty {
+            VStack(spacing: 0) {
+                let list = Array(workouts.prefix(3))
+                ForEach(list) { w in
+                    NavigationLink { WorkoutDetailView(workout: w) } label: { WorkoutRow(workout: w) }
+                        .buttonStyle(.plain)
+                    if w.id != list.last?.id { Hairline() }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 110)
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            .glass(padding: 0)
+            .rise(5)
+
+            NavigationLink { HistoryView() } label: { Text("Ver todo el historial") }
+                .buttonStyle(TintButtonStyle())
         }
     }
 
@@ -112,7 +128,7 @@ struct TrackView: View {
 
     private var activeView: some View {
         ScrollView {
-            VStack(spacing: 14) {
+            VStack(spacing: 12) {
                 ScreenHeader(kicker: t.state == .running ? "Grabando" : "En pausa",
                              title: t.kind.title,
                              kickerColor: t.state == .running ? Theme.green : Theme.orange,
@@ -128,40 +144,40 @@ struct TrackView: View {
                 }
                 .mapStyle(Self.mapStyle)
                 .mapControls { MapUserLocationButton(); MapCompass() }
-                .frame(height: 260)
-                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white.opacity(0.1)))
+                .frame(height: 250)
+                .mapFrame()
 
-                VStack(spacing: 16) {
-                    Text(Fmt.duration(t.elapsed))
-                        .font(.system(size: 60, weight: .heavy, design: .rounded).monospacedDigit())
-                        .contentTransition(.numericText())
-                        .animation(.default, value: Int(t.elapsed))
+                VStack(spacing: 18) {
+                    VStack(spacing: 0) {
+                        Text(Fmt.duration(t.elapsed))
+                            .font(.system(size: 64, weight: .heavy).monospacedDigit())
+                            .tracking(-0.5)
+                            .contentTransition(.numericText())
+                            .animation(.default, value: Int(t.elapsed))
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                        Text("tiempo en movimiento").font(.system(size: 13)).foregroundStyle(Theme.sub)
+                    }
                     HStack {
                         metric(Fmt.km(t.distance), "km")
                         metric(Fmt.pace(t.currentPace), "min/km")
                         metric(Fmt.kcal(t.liveCalories), "kcal")
-                        metric("\(Int(t.elevationGain))", "m subida")
+                        metric("\(Int(t.elevationGain))", "m desnivel")
                     }
                     HStack(spacing: 12) {
                         Button {
                             withAnimation { t.state == .running ? t.pause() : t.resume() }
                         } label: {
-                            Label(t.state == .running ? "Pausar" : "Seguir",
-                                  systemImage: t.state == .running ? "pause.fill" : "play.fill")
+                            IconText(icon: t.state == .running ? "pause" : "play", text: t.state == .running ? "Pausar" : "Seguir")
                         }
-                        .buttonStyle(TintButtonStyle(color: Theme.orange))
+                        .buttonStyle(TintButtonStyle())
 
-                        Button { confirmStop = true } label: {
-                            Label("Terminar", systemImage: "stop.fill")
-                        }
-                        .buttonStyle(TintButtonStyle(color: Theme.pink))
+                        Button { confirmStop = true } label: { IconText(icon: "stop", text: "Terminar") }
+                            .buttonStyle(TintButtonStyle(color: Theme.pink))
                     }
                 }
-                .glass(padding: 18)
+                .glass()
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 110)
+            .page()
         }
         .confirmationDialog("¿Terminar el entrenamiento?", isPresented: $confirmStop, titleVisibility: .visible) {
             Button("Terminar y guardar") { finish() }
@@ -172,7 +188,7 @@ struct TrackView: View {
 
     private func metric(_ value: String, _ unit: String) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(.system(size: 20, weight: .bold, design: .rounded).monospacedDigit()).minimumScaleFactor(0.6)
+            Text(value).font(.system(size: 22, weight: .bold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
             Text(unit).font(.system(size: 11)).foregroundStyle(Theme.sub)
         }
         .frame(maxWidth: .infinity)
@@ -192,33 +208,41 @@ struct TrackView: View {
     }
 }
 
-/// Botón grande y redondo para empezar, con un halo que respira.
+extension View {
+    /// Marco redondeado con borde de vidrio para los mapas.
+    func mapFrame() -> some View {
+        self
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white.opacity(0.09), lineWidth: 1))
+    }
+}
+
+/// Botón grande y redondo para empezar, con ondas.
 struct StartButton: View {
     let kind: ActivityKind
     let action: () -> Void
-    @State private var breathe = false
 
     var body: some View {
         Button(action: action) {
             ZStack {
+                Ripple(delay: 0)
+                Ripple(delay: 1.3)
                 Circle()
-                    .stroke(Theme.green.opacity(0.35), lineWidth: 2)
-                    .scaleEffect(breathe ? 1.18 : 1)
-                    .opacity(breathe ? 0 : 1)
+                    .fill(Theme.green.opacity(0.12))
+                    .padding(-8)
                 Circle()
-                    .fill(LinearGradient(colors: [Theme.lime, Theme.green], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .shadow(color: Theme.green.opacity(0.45), radius: 20, y: 8)
-                VStack(spacing: 4) {
-                    Image(systemName: kind.icon).font(.system(size: 34, weight: .semibold))
-                    Text("EMPEZAR").font(.system(size: 15, weight: .heavy)).tracking(0.8)
+                    .fill(RadialGradient(stops: [.init(color: Color(hex: 0x7dffa6), location: 0),
+                                                 .init(color: Color(hex: 0x1fc455), location: 0.7)],
+                                         center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 132))
+                    .shadow(color: Theme.green.opacity(0.45), radius: 25)
+                VStack(spacing: 2) {
+                    Ic(kind.icon, 38, bold: true)
+                    Text("EMPEZAR").font(.system(size: 14, weight: .heavy)).tracking(1)
                 }
-                .foregroundStyle(.black)
+                .foregroundStyle(Color(hex: 0x03170a))
             }
-            .frame(width: 150, height: 150)
+            .frame(width: 132, height: 132)
         }
         .buttonStyle(PressStyle())
-        .onAppear {
-            withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { breathe = true }
-        }
     }
 }

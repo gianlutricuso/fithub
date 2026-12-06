@@ -7,44 +7,42 @@ struct GymView: View {
     @Query(sort: \GymVisit.arrival, order: .reverse) private var visits: [GymVisit]
     @ObservedObject private var gym = GymMonitor.shared
     @State private var showManual = false
+    @State private var showConfig = false
 
     private var weekStart: Date {
         Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
     }
     private var weekVisits: [GymVisit] { visits.filter { $0.arrival >= weekStart } }
     private var weekMinutes: Double { weekVisits.reduce(0.0) { $0 + $1.minutes } }
+    private var active: Bool { gym.isMonitoring || Demo.active }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
-                    ScreenHeader(kicker: gym.isMonitoring ? "Detección automática activa" : "Configurá tu gimnasio",
+                VStack(spacing: 12) {
+                    ScreenHeader(kicker: active ? "Detección automática activa" : "Configurá tu gimnasio",
                                  title: "Gimnasio",
-                                 kickerColor: gym.isMonitoring ? Theme.purple : Theme.sub,
-                                 trailing: AnyView(
-                                    Button { showManual = true } label: {
-                                        Image(systemName: "plus").font(.system(size: 17, weight: .bold))
-                                            .frame(width: 42, height: 42).glass(radius: 21, padding: 0)
-                                    }.buttonStyle(PressStyle())
-                                 ))
+                                 kickerColor: active ? Theme.purple : Theme.sub,
+                                 trailing: AnyView(RoundGlassButton(icon: "plus", bold: true) { showManual = true }))
                         .rise(0)
 
                     statusCard.rise(1)
-                    if let c = gym.gymCoordinate { configCard(c).rise(2) } else { setupCard.rise(2) }
+                    gymCard.rise(2)
 
                     SectionLabel("Esta semana")
-                    HStack(spacing: 10) {
+                    HStack(spacing: 0) {
                         weekCell("\(weekVisits.count)", "visitas")
+                        VerticalHairline(height: 36)
                         weekCell(Fmt.minutes(weekMinutes), "total")
+                        VerticalHairline(height: 36)
                         weekCell(weekVisits.isEmpty ? "–" : Fmt.minutes(weekMinutes / Double(weekVisits.count)), "promedio")
                     }
+                    .glass()
                     .rise(3)
 
-                    SectionLabel("Historial")
                     historyCard.rise(4)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 110)
+                .page()
             }
             .screen()
             .sheet(isPresented: $showManual) { ManualVisitView() }
@@ -53,62 +51,100 @@ struct GymView: View {
 
     // MARK: Estado
 
-    private var statusCard: some View {
-        VStack(spacing: 14) {
-            if let start = gym.openVisitStart {
-                HStack(spacing: 12) {
-                    IconChip(icon: "dumbbell.fill", color: Theme.purple, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Entrenando ahora").font(.system(size: 17, weight: .bold))
-                        TimelineView(.periodic(from: .now, by: 30)) { _ in
-                            Text("Desde las \(start.formatted(date: .omitted, time: .shortened)) · \(Fmt.minutes(Date().timeIntervalSince(start) / 60))")
-                                .font(.system(size: 13)).foregroundStyle(Theme.sub)
-                        }
-                    }
-                    Spacer()
-                    PulseDot(color: Theme.purple)
+    @ViewBuilder private var statusCard: some View {
+        if let start = gym.openVisitStart {
+            VStack(spacing: 4) {
+                Text("ENTRENANDO AHORA").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.purple)
+                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                    Text(Fmt.minutes(Date().timeIntervalSince(start) / 60))
+                        .font(.system(size: 52, weight: .heavy).monospacedDigit())
+                        .tracking(-0.5)
                 }
-                Button("Terminé de entrenar") { withAnimation { gym.checkOut(automatic: false) } }
-                    .buttonStyle(TintButtonStyle(color: Theme.purple))
-            } else {
-                HStack(spacing: 12) {
-                    IconChip(icon: "dumbbell", color: Theme.sub, size: 44)
+                Text("Llegaste a las \(Fmt.clock(start))").font(.system(size: 13)).foregroundStyle(Theme.sub)
+                    .padding(.bottom, 10)
+                Button { withAnimation { gym.checkOut(automatic: false) } } label: {
+                    IconText(icon: "check", text: "Terminé de entrenar")
+                }
+                .buttonStyle(TintButtonStyle())
+            }
+            .glass(border: Theme.purple.opacity(0.4))
+        } else {
+            HStack(spacing: 12) {
+                IconChip(icon: "dumbbell", color: Theme.sub, iconSize: 22, fill: .white.opacity(0.07))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("No estás en el gimnasio").font(.system(size: 16, weight: .semibold))
+                    Text(active ? "Te aviso cuando llegues" : "Podés marcar la llegada a mano")
+                        .font(.system(size: 13)).foregroundStyle(Theme.sub)
+                }
+                Spacer()
+            }
+            .glass()
+            Button { withAnimation { gym.checkIn(automatic: false) } } label: {
+                IconText(icon: "pin", text: "Llegué al gimnasio", size: 18, bold: false)
+            }
+            .buttonStyle(TintButtonStyle())
+        }
+    }
+
+    // MARK: Tu gimnasio
+
+    private var gymCard: some View {
+        let configured = gym.gymCoordinate != nil || Demo.active
+        return VStack(spacing: 0) {
+            GymArt().frame(height: 150).clipped()
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("No estás en el gimnasio").font(.system(size: 17, weight: .bold))
-                        Text(gym.isMonitoring ? "Te aviso cuando llegues" : "Podés marcar la llegada a mano")
+                        Text(configured ? gym.gymName : "Todavía sin ubicación")
+                            .font(.system(size: 16, weight: .bold))
+                        Text("Radio de detección · \(Int(gym.radius)) m")
                             .font(.system(size: 13)).foregroundStyle(Theme.sub)
                     }
                     Spacer()
+                    if configured {
+                        Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showConfig.toggle() } } label: {
+                            Ic(active ? "check" : "target", 20, bold: true)
+                                .foregroundStyle(active ? Theme.green : Theme.orange)
+                                .frame(width: 36, height: 36)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressStyle())
+                    }
                 }
-                Button { withAnimation { gym.checkIn(automatic: false) } } label: {
-                    Label("Llegué al gimnasio", systemImage: "mappin.and.ellipse")
+
+                if !configured {
+                    Text("Estando dentro del gimnasio, guardá su ubicación. Después la app detecta sola cuándo llegás y cuándo te vas.")
+                        .font(.system(size: 13)).foregroundStyle(Theme.sub)
+                    Button { gym.setGymHere() } label: { IconText(icon: "pin", text: "Usar mi ubicación actual") }
+                        .buttonStyle(PrimaryButtonStyle())
+                } else {
+                    if !active {
+                        Text("Falta el permiso de ubicación «Siempre» para detectarlo solo.")
+                            .font(.system(size: 13)).foregroundStyle(Theme.orange)
+                        Button("Activar detección automática") { gym.enableAutoDetection() }
+                            .buttonStyle(TintButtonStyle(color: Theme.green))
+                        Button("Abrir Ajustes de iOS") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                        }
+                        .buttonStyle(TintButtonStyle())
+                    }
+                    if showConfig, let c = gym.gymCoordinate { config(c) }
                 }
-                .buttonStyle(TintButtonStyle(color: Theme.purple))
             }
+            .padding(.horizontal, 16).padding(.vertical, 14)
         }
-        .glass(border: gym.openVisitStart != nil ? Theme.purple.opacity(0.4) : nil)
+        .frame(maxWidth: .infinity)
+        .background(GlassSurface())
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
-    private var setupCard: some View {
-        VStack(spacing: 14) {
-            GymIllustration().frame(height: 130)
-            Text("Estando dentro del gimnasio, guardá su ubicación. Después la app detecta sola cuándo llegás y cuándo te vas.")
-                .font(.system(size: 13)).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
-            Button { gym.setGymHere() } label: {
-                Label("Usar mi ubicación actual", systemImage: "location.fill")
-            }
-            .buttonStyle(PrimaryButtonStyle(colors: [Color(hex: 0xd9b8ff), Theme.purple]))
-        }
-        .glass()
-    }
-
-    private func configCard(_ c: CLLocationCoordinate2D) -> some View {
+    private func config(_ c: CLLocationCoordinate2D) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Map(initialPosition: .region(MKCoordinateRegion(center: c, latitudinalMeters: 700, longitudinalMeters: 700))) {
                 MapCircle(center: c, radius: gym.radius)
                     .foregroundStyle(Theme.purple.opacity(0.22))
                     .stroke(Theme.purple, lineWidth: 2)
-                Marker(gym.gymName, systemImage: "dumbbell.fill", coordinate: c).tint(Theme.purple)
+                Marker(gym.gymName, coordinate: c).tint(Theme.purple)
             }
             .mapStyle(TrackView.mapStyle)
             .id("\(c.latitude),\(c.longitude)")
@@ -117,98 +153,65 @@ struct GymView: View {
             .allowsHitTesting(false)
 
             TextField("Nombre del gimnasio", text: $gym.gymName)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
+                .padding(12)
+                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .onChange(of: gym.gymName) { _, _ in gym.saveName() }
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Radio de detección · \(Int(gym.radius)) m").font(.system(size: 13)).foregroundStyle(Theme.sub)
-                Slider(value: $gym.radius, in: 100...300, step: 10) { editing in
-                    if !editing { gym.saveRadius() }
-                }
-                .tint(Theme.purple)
+            Slider(value: $gym.radius, in: 100...300, step: 10) { editing in
+                if !editing { gym.saveRadius() }
             }
+            .tint(Theme.purple)
 
-            HStack(spacing: 8) {
-                Image(systemName: gym.hasAlways ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(gym.hasAlways ? Theme.green : Theme.orange)
-                Text(gym.hasAlways ? "Detección activa" : "Falta el permiso de ubicación «Siempre»")
-                    .font(.system(size: 14, weight: .semibold))
-            }
-            if !gym.hasAlways {
-                Button("Activar detección automática") { gym.enableAutoDetection() }
-                    .buttonStyle(TintButtonStyle(color: Theme.green))
-                Button("Abrir Ajustes de iOS") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                }
-                .buttonStyle(TintButtonStyle())
-            }
             HStack(spacing: 10) {
                 Button("Mover aquí") { gym.setGymHere() }.buttonStyle(TintButtonStyle())
-                Button("Quitar") { gym.clearGym() }.buttonStyle(TintButtonStyle(color: Theme.pink))
+                Button("Quitar") { gym.clearGym(); showConfig = false }.buttonStyle(TintButtonStyle(color: Theme.pink))
             }
         }
-        .glass(padding: 14)
+        .transition(.opacity)
     }
 
     private func weekCell(_ value: String, _ label: String) -> some View {
         VStack(spacing: 3) {
-            Text(value).font(.system(size: 20, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(value).font(.system(size: 22, weight: .heavy).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
             Text(label).font(.system(size: 12)).foregroundStyle(Theme.sub)
         }
         .frame(maxWidth: .infinity)
-        .glass(radius: 20, padding: 14)
     }
 
     private var historyCard: some View {
-        VStack(spacing: 0) {
-            if visits.isEmpty {
+        let list = Array(visits.prefix(20))
+        return VStack(spacing: 0) {
+            if list.isEmpty {
                 Text("Todavía no hay visitas registradas.").font(.system(size: 14)).foregroundStyle(Theme.sub)
-                    .frame(maxWidth: .infinity).padding(.vertical, 12)
+                    .frame(maxWidth: .infinity).padding(.vertical, 14)
             }
-            ForEach(visits.prefix(20)) { v in
+            ForEach(list) { v in
                 HStack(spacing: 12) {
-                    IconChip(icon: v.automatic ? "location.fill" : "hand.tap.fill", color: Theme.purple, size: 36)
+                    IconChip(icon: v.automatic ? "pin" : "clock", color: Theme.purple)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(v.arrival.formatted(.dateTime.weekday(.wide).day().month())).font(.system(size: 15, weight: .semibold))
-                        Text("\(v.arrival.formatted(date: .omitted, time: .shortened)) – \(v.departure?.formatted(date: .omitted, time: .shortened) ?? "en curso")")
-                            .font(.system(size: 12)).foregroundStyle(Theme.sub)
+                        Text(Fmt.day(v.arrival)).font(.system(size: 16, weight: .semibold))
+                        Text("\(Fmt.clock(v.arrival)) – \(v.departure.map { Fmt.clock($0) } ?? "en curso")")
+                            .font(.system(size: 13)).foregroundStyle(Theme.sub)
                     }
                     Spacer()
-                    Text(Fmt.minutes(v.minutes)).font(.system(size: 15, weight: .bold, design: .rounded))
+                    Text(Fmt.minutes(v.minutes)).font(.system(size: 16, weight: .bold).monospacedDigit())
                 }
-                .padding(.vertical, 8)
+                .padding(.vertical, 11)
                 .contentShape(Rectangle())
                 .contextMenu {
-                    Button(role: .destructive) {
+                    Button("Eliminar", role: .destructive) {
                         context.delete(v)
                         try? context.save()
                         gym.refreshOpenVisit()
                         WidgetBridge.refresh(context: context)
-                    } label: { Label("Eliminar", systemImage: "trash") }
+                    }
                 }
+                if v.id != list.last?.id { Hairline() }
             }
         }
-        .glass(padding: 12)
-    }
-}
-
-/// Ilustración: mancuerna dentro del radio de detección.
-struct GymIllustration: View {
-    @State private var pulse = false
-    var body: some View {
-        ZStack {
-            Circle().fill(RadialGradient(colors: [Theme.purple.opacity(0.4), .clear], center: .center, startRadius: 0, endRadius: 70))
-                .frame(width: 140, height: 140)
-                .scaleEffect(pulse ? 1.08 : 0.94)
-            Circle().strokeBorder(Theme.purple, style: StrokeStyle(lineWidth: 1.5, dash: [4, 5]))
-                .frame(width: 110, height: 110)
-                .rotationEffect(.degrees(pulse ? 30 : 0))
-            Image(systemName: "dumbbell.fill")
-                .font(.system(size: 44, weight: .semibold))
-                .foregroundStyle(LinearGradient(colors: [Color(hex: 0xd9b8ff), Color(hex: 0x7b3fe0)], startPoint: .top, endPoint: .bottom))
-                .shadow(color: Theme.purple.opacity(0.6), radius: 10)
-        }
-        .onAppear { withAnimation(.easeInOut(duration: 2.4).repeatForever()) { pulse = true } }
+        .padding(.horizontal, 16).padding(.vertical, 4)
+        .glass(padding: 0)
     }
 }
 

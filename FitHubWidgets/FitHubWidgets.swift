@@ -61,7 +61,7 @@ struct CalorieWidgetView: View {
                 ring(size: 120, numberSize: 22, label: "kcal")
                 VStack(alignment: .leading, spacing: 7) {
                     HStack {
-                        Image(systemName: "flame.fill").foregroundStyle(Theme.green)
+                        Ic("flame", 14).foregroundStyle(Theme.green)
                         Text("Quedan").foregroundStyle(sub)
                         Spacer()
                         Text("\(max(Int(s.remaining), 0)) kcal").bold()
@@ -84,7 +84,7 @@ struct CalorieWidgetView: View {
                      full: true, animated: false)
             VStack(spacing: 0) {
                 Text("\(Int(s.caloriesIn))")
-                    .font(.system(size: numberSize, weight: .heavy, design: .rounded))
+                    .font(.system(size: numberSize, weight: .heavy))
                     .minimumScaleFactor(0.6)
                 Text(label).font(.system(size: 10)).foregroundStyle(sub)
             }
@@ -136,19 +136,18 @@ struct PhotoWidgetView: View {
         if family == .accessoryCircular {
             ZStack {
                 AccessoryWidgetBackground()
-                Image(systemName: "camera.fill").font(.system(size: 22, weight: .semibold))
+                Ic("camera", 24)
             }
         } else {
             VStack(alignment: .leading) {
-                Image(systemName: "camera.fill")
-                    .font(.system(size: 22, weight: .semibold))
+                Ic("camera", 24)
                     .foregroundStyle(Theme.green)
                     .frame(width: 46, height: 46)
                     .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                 Spacer()
                 Text("Foto de\ncomida").font(.system(size: 16, weight: .bold)).lineSpacing(-2)
                 HStack(spacing: 4) {
-                    Image(systemName: "sparkles").foregroundStyle(Theme.magenta)
+                    Ic("sparkle", 12).foregroundStyle(Theme.magenta)
                     Text("Analizar con IA").foregroundStyle(sub)
                 }
                 .font(.system(size: 11, weight: .medium))
@@ -189,17 +188,17 @@ struct ActivityWidgetView: View {
     var body: some View {
         if family == .systemMedium {
             HStack(spacing: 10) {
-                tile("shoeprints.fill", Theme.blue, "\(s.steps)", "pasos")
-                tile("point.topleft.down.to.point.bottomright.curvepath.fill", Theme.green, String(format: "%.1f", s.distanceKm), "km hoy")
-                tile("drop.fill", Theme.sky, "\(s.waterMl)", "ml de agua")
-                tile("dumbbell.fill", Theme.purple, "\(s.gymMinutesWeek)", "min gym")
+                tile("steps", Theme.blue, "\(s.steps)", "pasos")
+                tile("route", Theme.green, String(format: "%.1f", s.distanceKm), "km hoy")
+                tile("drop", Theme.sky, "\(s.waterMl)", "ml de agua")
+                tile("dumbbell", Theme.purple, "\(s.gymMinutesWeek)", "min gym")
             }
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                small("shoeprints.fill", Theme.blue, "\(s.steps) pasos")
-                small("flame.fill", Theme.orange, "\(Int(s.caloriesOut)) kcal")
-                small("drop.fill", Theme.sky, "\(s.waterMl) ml")
-                small("dumbbell.fill", Theme.purple, "\(s.gymMinutesWeek) min gym")
+                small("steps", Theme.blue, "\(s.steps) pasos")
+                small("flame", Theme.orange, "\(Int(s.caloriesOut)) kcal")
+                small("drop", Theme.sky, "\(s.waterMl) ml")
+                small("dumbbell", Theme.purple, "\(s.gymMinutesWeek) min gym")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -207,8 +206,8 @@ struct ActivityWidgetView: View {
 
     private func tile(_ icon: String, _ color: Color, _ value: String, _ label: String) -> some View {
         VStack(spacing: 4) {
-            Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(color)
-            Text(value).font(.system(size: 18, weight: .heavy, design: .rounded)).minimumScaleFactor(0.5).lineLimit(1)
+            Ic(icon, 20).foregroundStyle(color)
+            Text(value).font(.system(size: 18, weight: .heavy)).minimumScaleFactor(0.5).lineLimit(1)
             Text(label).font(.system(size: 10)).foregroundStyle(sub)
         }
         .frame(maxWidth: .infinity)
@@ -216,8 +215,8 @@ struct ActivityWidgetView: View {
 
     private func small(_ icon: String, _ color: Color, _ text: String) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: icon).foregroundStyle(color).frame(width: 20)
-            Text(text).font(.system(size: 14, weight: .bold, design: .rounded))
+            Ic(icon, 18).foregroundStyle(color).frame(width: 20)
+            Text(text).font(.system(size: 14, weight: .bold))
         }
     }
 }

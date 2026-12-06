@@ -1,0 +1,85 @@
+name: Capturas
+
+# Compila la app para el simulador, la abre con datos de ejemplo y publica las capturas en la rama "capturas".
+on:
+  push:
+    branches: [preview]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  capturas:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generar proyecto
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Compilar para el simulador
+        run: |
+          mkdir -p capturas
+          set -o pipefail
+          xcodebuild -project FitHub.xcodeproj -scheme FitHub -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
+          || { grep -E "error:|BUILD FAILED" build.log | head -80 > capturas/errores.txt; exit 1; }
+
+      - name: Sacar capturas
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          names = ["iPhone 16 Pro", "iPhone 17 Pro", "iPhone 15 Pro", "iPhone 16", "iPhone 17"]
+          found = [d for runtime in sorted(devices, reverse=True) if "iOS" in runtime for d in devices[runtime]]
+          for n in names:
+              for d in found:
+                  if d["name"] == n:
+                      print(d["udid"]); sys.exit()
+          print(next(d["udid"] for d in found if d["name"].startswith("iPhone")))
+          ')
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100
+          APP=build/Build/Products/Debug-iphonesimulator/FitHub.app
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl privacy "$UDID" grant location-always com.fithub.app
+          xcrun simctl location "$UDID" set -34.5780,-58.4250
+
+          shot() {
+            name=$1; shift
+            xcrun simctl terminate "$UDID" com.fithub.app || true
+            xcrun simctl launch "$UDID" com.fithub.app -demo "$@"
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "capturas/$name.png"
+          }
+          # La primera apertura tarda más: se descarta.
+          shot calentamiento -tab today
+          rm capturas/calentamiento.png
+          shot 1-hoy -tab today
+          shot 2-hoy-abajo -tab today -bottom
+          shot 3-entrenar -tab train
+          shot 4-entrenar-abajo -tab train -bottom
+          shot 5-comida -tab food
+          shot 6-gimnasio -tab gym
+          shot 7-cuenta -tab account
+          shot 8-cuenta-abajo -tab account -bottom
+          shot 9-coach -tab today -sheet coach
+          shot 10-agregar -tab today -sheet add
+          for f in capturas/*.png; do sips -Z 1311 "$f" > /dev/null; done
+
+      - name: Publicar capturas
+        if: always()
+        run: |
+          cd capturas
+          git init -q
+          git checkout -q -b capturas
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
+            commit -qm "Capturas de ${GITHUB_SHA::7}" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" capturas

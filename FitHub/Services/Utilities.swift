@@ -6,6 +6,22 @@ import MapKit
 // MARK: - Formato
 
 enum Fmt {
+    static let locale = Locale(identifier: "es_AR")
+
+    static func clock(_ d: Date) -> String {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+        return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+    /// "Hoy", "Ayer", el día de la semana o la fecha corta.
+    static func day(_ d: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(d) { return "Hoy" }
+        if cal.isDateInYesterday(d) { return "Ayer" }
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: .now)).day ?? 99
+        let style: Date.FormatStyle = days < 7 ? .dateTime.weekday(.wide) : .dateTime.weekday(.abbreviated).day().month()
+        return d.formatted(style.locale(locale)).capitalizedFirst
+    }
+
     static func duration(_ s: TimeInterval) -> String {
         let t = Int(max(s, 0))
         let h = t / 3600, m = (t % 3600) / 60, sec = t % 60

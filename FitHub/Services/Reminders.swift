@@ -146,7 +146,7 @@ final class Router: ObservableObject {
         case today, train, food, gym, account
         var title: String { ["Hoy", "Entrenar", "Comida", "Gimnasio", "Cuenta"][rawValue] }
         var icon: String {
-            ["circle.circle.fill", "figure.run", "fork.knife", "dumbbell.fill", "person.crop.circle.fill"][rawValue]
+            ["today", "run", "food", "dumbbell", "user"][rawValue]
         }
     }
 
@@ -163,7 +163,7 @@ final class Router: ObservableObject {
         case "water":
             Profile.shared.addWater(250)
             tab = .today
-            show(Toast(icon: "drop.fill", text: "Sumaste 250 ml de agua", color: Theme.blue))
+            show(Toast(icon: "drop", text: "Sumaste 250 ml de agua", color: Theme.blue))
         case "coach":
             tab = .today
             showCoach = true

@@ -43,11 +43,11 @@ enum FitGoal: String, CaseIterable, Identifiable {
     }
     var icon: String {
         switch self {
-        case .lose: return "flame.fill"
-        case .recomp: return "scale.3d"
-        case .muscle: return "figure.strengthtraining.traditional"
-        case .strength: return "trophy.fill"
-        case .keep: return "leaf.fill"
+        case .lose: return "flame"
+        case .recomp: return "balance"
+        case .muscle: return "muscle"
+        case .strength: return "trophy"
+        case .keep: return "leaf"
         }
     }
     var isCut: Bool { self == .lose || self == .recomp }
@@ -96,10 +96,10 @@ enum Meal: String, CaseIterable, Identifiable {
     }
     var icon: String {
         switch self {
-        case .breakfast: return "sunrise.fill"
-        case .lunch: return "sun.max.fill"
-        case .snack: return "cup.and.saucer.fill"
-        case .dinner: return "moon.stars.fill"
+        case .breakfast: return "food"
+        case .lunch: return "food"
+        case .snack: return "food"
+        case .dinner: return "moon"
         }
     }
 }

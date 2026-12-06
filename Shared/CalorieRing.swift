@@ -24,9 +24,14 @@ enum Theme {
     static let sky = Color(hex: 0x7af0ff)
     static let purple = Color(hex: 0xb26cff)
     static let cyan = Color(hex: 0x3ee6f0)
-    static let magenta = Color(hex: 0xff5f8a)
-    static let sub = Color.white.opacity(0.56)
-    static let line = Color.white.opacity(0.08)
+    static let magenta = Color(hex: 0xff5fa8)
+    static let text = Color(hex: 0xf5f5f7)
+    static let sub = Color(hex: 0xebebf5, alpha: 0.55)
+    static let faint = Color(hex: 0xebebf5, alpha: 0.28)
+    static let line = Color.white.opacity(0.09)
+    static let ai = LinearGradient(stops: [.init(color: orange, location: 0), .init(color: magenta, location: 0.55),
+                                           .init(color: purple, location: 1)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
 
     static let kcalColors = [lime, green]
     static let overColors = [amber, pink]
@@ -110,14 +115,18 @@ struct AppBackground: View {
     var body: some View {
         ZStack {
             Color.black
-            RadialGradient(colors: [Color(hex: 0x1fae55, alpha: 0.40), Color(hex: 0x1fae55, alpha: 0.14), .clear],
-                           center: UnitPoint(x: -0.08, y: -0.05), startRadius: 0, endRadius: 460)
-            RadialGradient(colors: [Color(hex: 0x5b2bd6, alpha: 0.24), Color(hex: 0x5b2bd6, alpha: 0.08), .clear],
-                           center: UnitPoint(x: 1.12, y: 0.46), startRadius: 0, endRadius: 420)
-            RadialGradient(colors: [Color(hex: 0x0d5fbf, alpha: 0.22), Color(hex: 0x0d5fbf, alpha: 0.07), .clear],
-                           center: UnitPoint(x: -0.1, y: 1.04), startRadius: 0, endRadius: 400)
+            light(0x1fae55, 0.42, 0.16, mid: 0.53, at: UnitPoint(x: -0.08, y: -0.06), radius: 320)
+            light(0x5b2bd6, 0.26, 0.09, mid: 0.56, at: UnitPoint(x: 1.12, y: 0.46), radius: 302)
+            light(0x0d5fbf, 0.24, 0.08, mid: 0.56, at: UnitPoint(x: -0.1, y: 1.04), radius: 280)
         }
         .ignoresSafeArea()
+    }
+
+    private func light(_ hex: UInt32, _ a: Double, _ b: Double, mid: Double, at: UnitPoint, radius: CGFloat) -> some View {
+        RadialGradient(stops: [.init(color: Color(hex: hex, alpha: a), location: 0),
+                               .init(color: Color(hex: hex, alpha: b), location: mid),
+                               .init(color: Color(hex: hex, alpha: 0), location: 1)],
+                       center: at, startRadius: 0, endRadius: radius)
     }
 }
 

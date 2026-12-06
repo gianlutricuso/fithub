@@ -27,7 +27,7 @@ struct WorkoutDetailView: View {
                     .rise(0)
                 } else {
                     VStack(spacing: 8) {
-                        Image(systemName: "location.slash").font(.system(size: 28)).foregroundStyle(Theme.sub)
+                        Ic("pin", 28).foregroundStyle(Theme.sub)
                         Text("Sin ruta GPS").foregroundStyle(Theme.sub)
                     }
                     .frame(maxWidth: .infinity).frame(height: 140)
@@ -35,13 +35,13 @@ struct WorkoutDetailView: View {
                 }
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                    StatTile(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", title: "Distancia",
+                    StatTile(icon: "route", title: "Distancia",
                              value: workout.distanceMeters / 1000, unit: "km", decimals: 2, color: Theme.green)
-                    textTile("timer", "Tiempo", Fmt.duration(workout.movingSeconds), "", Theme.blue)
-                    textTile("speedometer", "Ritmo", Fmt.pace(workout.paceSecPerKm), "min/km", Theme.cyan)
-                    StatTile(icon: "flame.fill", title: "Calorías", value: workout.calories.rounded(), unit: "kcal", color: Theme.orange)
-                    StatTile(icon: "mountain.2.fill", title: "Subida", value: workout.elevationGain.rounded(), unit: "m", color: Theme.yellow)
-                    StatTile(icon: "gauge.with.dots.needle.50percent", title: "Vel. media",
+                    textTile("clock", "Tiempo", Fmt.duration(workout.movingSeconds), "", Theme.blue)
+                    textTile("trend", "Ritmo", Fmt.pace(workout.paceSecPerKm), "min/km", Theme.cyan)
+                    StatTile(icon: "flame", title: "Calorías", value: workout.calories.rounded(), unit: "kcal", color: Theme.orange)
+                    StatTile(icon: "mountain", title: "Subida", value: workout.elevationGain.rounded(), unit: "m", color: Theme.yellow)
+                    StatTile(icon: "bolt", title: "Vel. media",
                              value: workout.speedKmh, unit: "km/h", decimals: 1, color: Theme.purple)
                 }
                 .rise(1)
@@ -53,7 +53,7 @@ struct WorkoutDetailView: View {
                         WidgetBridge.refresh(context: context)
                         dismiss()
                     } label: {
-                        Label("Eliminar entrenamiento", systemImage: "trash")
+                        Text("Eliminar entrenamiento")
                     }
                     .buttonStyle(TintButtonStyle(color: Theme.pink))
                 }
@@ -74,15 +74,6 @@ struct WorkoutDetailView: View {
     }
 
     private func textTile(_ icon: String, _ title: String, _ value: String, _ unit: String, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(color)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value).font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                if !unit.isEmpty { Text(unit).font(.system(size: 13)).foregroundStyle(Theme.sub) }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glass(radius: 22, padding: 14)
+        StatTile(icon: icon, title: title, value: 0, unit: unit, color: color, text: value)
     }
 }

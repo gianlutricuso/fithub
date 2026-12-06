@@ -8,12 +8,19 @@ struct FitHubApp: App {
 
     init() {
         do {
-            container = try ModelContainer(for: Workout.self, GymVisit.self, FoodEntry.self)
+            let config = ModelConfiguration(isStoredInMemoryOnly: Demo.active)
+            container = try ModelContainer(for: Workout.self, GymVisit.self, FoodEntry.self, configurations: config)
         } catch {
             fatalError("No se pudo crear la base de datos: \(error)")
         }
         // Debe configurarse en el arranque: iOS relanza la app en segundo plano al cruzar el perímetro del gym.
         GymMonitor.shared.configure(container: container)
+        #if DEBUG
+        if Demo.active {
+            let c = container
+            MainActor.assumeIsolated { Demo.seed(c) }
+        }
+        #endif
     }
 
     var body: some Scene {

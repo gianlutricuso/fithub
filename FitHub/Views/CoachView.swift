@@ -13,91 +13,148 @@ struct CoachView: View {
     @State private var aiReport: CoachReport? = Coach.cached()
     @State private var loading = false
     @State private var errorText: String?
-    @State private var open: String?
 
     private var week: WeekStats {
         WeekStats.compute(foods: foods, workouts: workouts, visits: visits, plan: p.plan,
                           steps: HealthService.shared.steps)
     }
+    private var modelName: String { p.model == ClaudeService.sonnetModel ? "Sonnet 5.5" : "Haiku 5.5" }
 
     var body: some View {
         let w = week
         let report = aiReport ?? Coach.local(w, goal: p.goal)
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    scoreCard(w, report).rise(0)
-                    dayStrip(w).rise(1)
-
-                    if !report.wins.isEmpty {
-                        SectionLabel("Lo que hiciste bien")
-                        VStack(alignment: .leading, spacing: 10) {
-                            ForEach(report.wins, id: \.self) { win in
-                                HStack(alignment: .top, spacing: 10) {
-                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.green)
-                                    Text(win).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
-                                    Spacer(minLength: 0)
-                                }
-                            }
-                        }
-                        .glass()
-                        .rise(2)
-                    }
-
-                    SectionLabel("Qué hacer esta semana")
-                    ForEach(Array(report.tips.enumerated()), id: \.element.id) { i, tip in
-                        tipCard(tip).rise(3 + i)
-                    }
-
-                    Button { askAI() } label: {
-                        HStack(spacing: 8) {
-                            if loading { ProgressView().tint(.black) } else { Image(systemName: "sparkles") }
-                            Text(loading ? "Analizando tu semana…" : (aiReport == nil ? "Analizar con Claude" : "Actualizar análisis"))
-                        }
-                    }
-                    .buttonStyle(PrimaryButtonStyle(colors: [Theme.magenta, Theme.purple]))
+        VStack(spacing: 0) {
+            SheetHeader(title: "Tu semana") {
+                Button("Cerrar") { dismiss() }.font(.system(size: 16)).foregroundStyle(Theme.sub)
+            } trailing: {
+                Button { askAI() } label: { Ic("refresh", 20, bold: true).foregroundStyle(Theme.pink) }
                     .disabled(loading || !ClaudeService.hasKey)
-                    .opacity(ClaudeService.hasKey ? 1 : 0.45)
-                    .padding(.top, 6)
-
-                    if !ClaudeService.hasKey {
-                        Text("Estos tips salen de tus números. Cargá tu API key en Cuenta para que Claude analice tu semana en detalle.")
-                            .font(.system(size: 12)).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
-                    }
-                    if let errorText {
-                        Text(errorText).font(.system(size: 13)).foregroundStyle(Theme.pink)
-                    }
-                }
-                .padding(16)
-                .padding(.bottom, 30)
+                    .opacity(ClaudeService.hasKey ? 1 : 0.35)
+            }
+            ScrollView {
+                if loading { skeleton } else { content(w, report) }
             }
             .scrollIndicators(.hidden)
-            .background(AppBackground())
-            .navigationTitle("Coach IA")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { dismiss() } } }
         }
-        .presentationBackground(.black)
+        .foregroundStyle(Theme.text)
+        .sheetStyle()
     }
 
-    private func scoreCard(_ w: WeekStats, _ r: CoachReport) -> some View {
-        HStack(spacing: 16) {
-            ZStack {
-                RingArc(progress: Double(w.score) / 100, lineWidth: 9,
-                        colors: w.score >= 60 ? Theme.kcalColors : Theme.overColors)
-                VStack(spacing: 0) {
-                    AnimatedNumber(value: Double(w.score)).font(.system(size: 26, weight: .heavy, design: .rounded))
-                    Text("de 100").font(.system(size: 10)).foregroundStyle(Theme.sub)
+    private var skeleton: some View {
+        VStack(spacing: 12) {
+            IconText(icon: "sparkle", text: "Analizando tu semana…", size: 18)
+                .font(.system(size: 16, weight: .semibold))
+                .padding(.horizontal, 20).padding(.vertical, 12)
+                .background(Theme.ai, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(.vertical, 28)
+            ForEach(0..<2, id: \.self) { _ in
+                VStack(spacing: 10) {
+                    Shimmer(width: 0.55)
+                    Shimmer()
+                    Shimmer(width: 0.75)
                 }
-            }
-            .frame(width: 92, height: 92)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(r.byAI ? "ANÁLISIS DE CLAUDE" : "TU SEMANA")
-                    .font(.system(size: 11, weight: .bold)).tracking(0.6).foregroundStyle(Theme.magenta)
-                Text(r.summary).font(.system(size: 15, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                .glass()
             }
         }
-        .glass(border: Theme.magenta.opacity(0.28))
+        .padding(.horizontal, 16)
+    }
+
+    private func content(_ w: WeekStats, _ r: CoachReport) -> some View {
+        VStack(spacing: 12) {
+            VStack(spacing: 0) {
+                ZStack {
+                    RingArc(progress: Double(w.score) / 100, lineWidth: 12,
+                            colors: [Theme.orange, Theme.magenta, Theme.purple])
+                    VStack(spacing: 0) {
+                        AnimatedNumber(value: Double(w.score)).font(.system(size: 44, weight: .heavy))
+                        Text("de 100").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                    }
+                }
+                .frame(width: 140, height: 140)
+                Text(r.summary)
+                    .font(.system(size: 16, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 4)
+                Text("Objetivo: \(p.goal.title.lowercased())").font(.system(size: 12)).foregroundStyle(Theme.sub)
+            }
+            .padding(.top, 8).padding(.bottom, 4)
+            .rise(0)
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                stat("flame", "Promedio diario", "\(Int(w.avgKcal))", "kcal", "meta \(Int(w.plan.kcal))", Theme.orange)
+                stat("food", "Proteína", "\(Int(w.avgProtein))", "g/día", "meta \(Int(w.plan.protein)) g", Theme.pink)
+                stat("dumbbell", "Gimnasio", "\(w.gymVisits)", "visitas", Fmt.minutes(w.gymMinutes), Theme.purple)
+                stat("steps", "Pasos", CountingText.format(Double(w.stepsToday), decimals: 0, grouped: true), "hoy", "meta 8.000", Theme.blue)
+            }
+            .rise(1)
+
+            dayStrip(w).rise(2)
+
+            if !r.wins.isEmpty {
+                SectionLabel("Lo que va bien")
+                VStack(spacing: 0) {
+                    ForEach(Array(r.wins.enumerated()), id: \.offset) { i, win in
+                        HStack(alignment: .top, spacing: 12) {
+                            Ic("check", 18, bold: true).foregroundStyle(Theme.green).padding(.top, 1)
+                            Text(win).font(.system(size: 14)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, 11)
+                        if i < r.wins.count - 1 { Hairline() }
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 6)
+                .glass(padding: 0)
+                .rise(3)
+            }
+
+            SectionLabel("Para mejorar")
+            ForEach(Array(r.tips.enumerated()), id: \.element.id) { i, tip in
+                tipCard(tip).rise(4 + i)
+            }
+
+            HStack(spacing: 8) {
+                Ic("sparkle", 14).foregroundStyle(Theme.pink)
+                Text(r.byAI ? "Generado por Claude \(modelName) con tus datos de la semana"
+                            : "Calculado con tus números de la semana")
+            }
+            .font(.system(size: 12)).foregroundStyle(Theme.sub)
+            .padding(.top, 4)
+
+            if ClaudeService.hasKey {
+                Button { askAI() } label: {
+                    IconText(icon: "sparkle", text: aiReport == nil ? "Analizar con Claude" : "Actualizar análisis")
+                }
+                .buttonStyle(AIButtonStyle())
+            } else {
+                Text("Cargá tu API key en Cuenta para que Claude analice tu semana en detalle.")
+                    .font(.system(size: 12)).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
+            }
+            if let errorText {
+                Text(errorText).font(.system(size: 13)).foregroundStyle(Theme.pink)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 30)
+    }
+
+    private func stat(_ icon: String, _ title: String, _ value: String, _ unit: String, _ note: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Ic(icon, 16)
+                Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(color)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value).font(.system(size: 24, weight: .bold).monospacedDigit())
+                Text(unit).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.sub)
+            }
+            Text(note).font(.system(size: 11)).foregroundStyle(Theme.sub).padding(.top, -6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(padding: 14)
     }
 
     private func dayStrip(_ w: WeekStats) -> some View {
@@ -105,7 +162,7 @@ struct CoachView: View {
             HStack {
                 Text("Calorías por día").font(.system(size: 14, weight: .bold))
                 Spacer()
-                Text("Promedio \(Int(w.avgKcal)) kcal").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                Text("\(w.inRange)/7 en tu meta").font(.system(size: 12)).foregroundStyle(Theme.sub)
             }
             HStack(spacing: 8) {
                 ForEach(w.days) { d in
@@ -114,63 +171,47 @@ struct CoachView: View {
                     let col: Color = !d.logged ? Theme.sub : ok ? Theme.green : diff > 0 ? Theme.orange : Theme.blue
                     VStack(spacing: 4) {
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(col.opacity(0.14))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(col.opacity(0.4)))
-                            .overlay(
-                                Image(systemName: !d.logged ? "minus" : ok ? "checkmark" : diff > 0 ? "arrow.up" : "arrow.down")
-                                    .font(.system(size: 12, weight: .heavy)).foregroundStyle(col)
-                            )
+                            .fill(col.opacity(0.13))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(col.opacity(0.33)))
+                            .overlay {
+                                if d.logged {
+                                    Ic(ok ? "check" : diff > 0 ? "plus" : "trend", 14, bold: true).foregroundStyle(col)
+                                } else {
+                                    Text("–").foregroundStyle(col)
+                                }
+                            }
                             .frame(height: 34)
-                        Text(d.date.formatted(.dateTime.weekday(.narrow)).uppercased())
-                            .font(.system(size: 11)).foregroundStyle(Theme.sub)
+                        Text(DayBars.label(d.date)).font(.system(size: 11)).foregroundStyle(Theme.sub)
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
-            HStack(spacing: 14) {
-                legend(Theme.green, "En meta")
-                legend(Theme.orange, "Te pasaste")
-                legend(Theme.blue, "Te faltó")
+            HStack(spacing: 12) {
+                Text("● en meta").foregroundStyle(Theme.green)
+                Text("● arriba").foregroundStyle(Theme.orange)
+                Text("● abajo").foregroundStyle(Theme.blue)
             }
+            .font(.system(size: 11))
+            .frame(maxWidth: .infinity)
         }
         .glass()
     }
 
-    private func legend(_ c: Color, _ t: String) -> some View {
-        HStack(spacing: 5) {
-            Circle().fill(c).frame(width: 7, height: 7)
-            Text(t).font(.system(size: 11)).foregroundStyle(Theme.sub)
-        }
-    }
-
     private func tipCard(_ tip: CoachTip) -> some View {
-        let expanded = open == tip.id || open == nil && tip.id == (aiReport ?? Coach.local(week, goal: p.goal)).tips.first?.id
-        return Button {
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { open = expanded ? "" : tip.id }
-        } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 12) {
-                    IconChip(icon: tip.icon, color: tip.color, size: 38)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(tip.category.uppercased()).font(.system(size: 10, weight: .bold)).tracking(0.6).foregroundStyle(tip.color)
-                        Text(tip.title).font(.system(size: 15, weight: .semibold))
-                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.sub)
-                        .rotationEffect(.degrees(expanded ? 180 : 0))
-                }
-                if expanded {
-                    Text(tip.body).font(.system(size: 14)).foregroundStyle(.white.opacity(0.85))
-                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                        .transition(.opacity)
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                IconChip(icon: tip.icon, color: tip.color, size: 34, iconSize: 18)
+                Text(tip.category.uppercased()).font(.system(size: 11, weight: .bold)).tracking(0.5).foregroundStyle(tip.color)
             }
-            .foregroundStyle(.white)
-            .glass(padding: 14)
+            .padding(.bottom, 8)
+            Text(tip.title).font(.system(size: 16, weight: .bold))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 4)
+            Text(tip.body).font(.system(size: 14)).foregroundStyle(Theme.sub).lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(PressStyle())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass()
     }
 
     @MainActor
@@ -182,7 +223,7 @@ struct CoachView: View {
             do {
                 let r = try await Coach.ai(w, profile: p)
                 Coach.store(r)
-                withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { aiReport = r; open = nil }
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { aiReport = r }
                 WidgetBridge.refresh(context: context)
             } catch {
                 errorText = error.localizedDescription

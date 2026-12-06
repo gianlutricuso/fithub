@@ -1,36 +1,40 @@
 import SwiftUI
 
-// MARK: - Vidrio
+// MARK: - Vidrio (mismos valores que la maqueta)
 
-struct GlassCard: ViewModifier {
+struct GlassSurface: View {
     var radius: CGFloat = 26
-    var padding: CGFloat? = 16
     var border: Color? = nil
 
-    func body(content: Content) -> some View {
-        content
-            .padding(padding ?? 0)
-            .background {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .fill(LinearGradient(colors: [.white.opacity(0.07), .white.opacity(0.015)],
-                                                 startPoint: .top, endPoint: .bottom))
-                    )
-            }
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        shape
+            .fill(LinearGradient(colors: [.white.opacity(0.085), .white.opacity(0.03)], startPoint: .top, endPoint: .bottom))
+            .overlay(shape.strokeBorder(border ?? .white.opacity(0.09), lineWidth: 1))
             .overlay(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(border.map { AnyShapeStyle($0) } ??
-                                  AnyShapeStyle(LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0.04)],
-                                                               startPoint: .top, endPoint: .bottom)),
-                                  lineWidth: 1)
+                // brillo del borde superior
+                shape.inset(by: 1).stroke(LinearGradient(stops: [.init(color: .white.opacity(0.13), location: 0),
+                                                                 .init(color: .clear, location: 0.18)],
+                                                         startPoint: .top, endPoint: .bottom), lineWidth: 1)
             )
     }
 }
 
+struct GlassCard: ViewModifier {
+    var radius: CGFloat = 26
+    var padding: CGFloat = 16
+    var border: Color? = nil
+
+    func body(content: Content) -> some View {
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity)
+            .background(GlassSurface(radius: radius, border: border))
+    }
+}
+
 extension View {
-    func glass(radius: CGFloat = 26, padding: CGFloat? = 16, border: Color? = nil) -> some View {
+    func glass(radius: CGFloat = 26, padding: CGFloat = 16, border: Color? = nil) -> some View {
         modifier(GlassCard(radius: radius, padding: padding, border: border))
     }
 
@@ -41,8 +45,14 @@ extension View {
     func screen() -> some View {
         self
             .scrollIndicators(.hidden)
+            .defaultScrollAnchor(Demo.scrolledDown ? .bottom : nil)
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
+    }
+
+    /// Márgenes del contenido de una pantalla.
+    func page() -> some View {
+        self.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 110)
     }
 }
 
@@ -56,7 +66,7 @@ struct Rise: ViewModifier {
             .offset(y: on ? 0 : 14)
             .scaleEffect(on ? 1 : 0.985)
             .onAppear {
-                withAnimation(.spring(response: 0.55, dampingFraction: 0.86).delay(Double(min(index, 8)) * 0.06)) {
+                withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.55).delay(Double(min(index, 8)) * 0.06)) {
                     on = true
                 }
             }
@@ -74,23 +84,41 @@ struct ScreenHeader: View {
 
     var body: some View {
         HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     if live { PulseDot(color: kickerColor) }
                     Text(kicker.uppercased())
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.system(size: 13, weight: .semibold))
                         .tracking(0.6)
                         .foregroundStyle(kickerColor)
                 }
                 Text(title)
                     .font(.system(size: 34, weight: .heavy))
-                    .tracking(-0.5)
+                    .tracking(-0.8)
             }
+            .padding(.horizontal, 4)
             Spacer()
             if let trailing { trailing }
         }
-        .padding(.top, 6)
         .padding(.bottom, 2)
+    }
+}
+
+/// Botón redondo de vidrio del encabezado.
+struct RoundGlassButton: View {
+    let icon: String
+    var color: Color = Theme.text
+    var bold = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Ic(icon, 21, bold: bold)
+                .foregroundStyle(color)
+                .frame(width: 42, height: 42)
+                .background(GlassSurface(radius: 21))
+        }
+        .buttonStyle(PressStyle())
     }
 }
 
@@ -99,11 +127,12 @@ struct SectionLabel: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(text.uppercased())
-            .font(.system(size: 12, weight: .bold))
-            .tracking(0.6)
+            .font(.system(size: 13, weight: .semibold))
+            .tracking(0.5)
             .foregroundStyle(Theme.sub)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 10)
+            .padding(.top, 6)
+            .padding(.bottom, -4)
             .padding(.leading, 6)
     }
 }
@@ -112,9 +141,9 @@ struct PulseDot: View {
     var color: Color
     @State private var on = false
     var body: some View {
-        Circle().fill(color).frame(width: 7, height: 7)
-            .opacity(on ? 0.35 : 1)
-            .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever()) { on = true } }
+        Circle().fill(color).frame(width: 8, height: 8)
+            .opacity(on ? 0.25 : 1)
+            .onAppear { withAnimation(.easeInOut(duration: 0.6).repeatForever()) { on = true } }
     }
 }
 
@@ -123,44 +152,75 @@ struct PulseDot: View {
 struct IconChip: View {
     let icon: String
     let color: Color
-    var size: CGFloat = 40
+    var size: CGFloat = 42
+    var iconSize: CGFloat = 20
+    var fill: Color? = nil
 
     var body: some View {
-        Image(systemName: icon)
-            .font(.system(size: size * 0.44, weight: .semibold))
+        Ic(icon, iconSize)
             .foregroundStyle(color)
             .frame(width: size, height: size)
-            .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
+            .background(fill ?? color.opacity(0.15), in: RoundedRectangle(cornerRadius: size * 0.33, style: .continuous))
+    }
+}
+
+/// Etiqueta de botón: ícono propio + texto.
+struct IconText: View {
+    let icon: String
+    let text: String
+    var size: CGFloat = 20
+    var bold = true
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Ic(icon, size, bold: bold)
+            Text(text)
+        }
     }
 }
 
 struct PrimaryButtonStyle: ButtonStyle {
-    var colors: [Color] = [Theme.lime, Theme.green]
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 17, weight: .bold))
-            .foregroundStyle(.black)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(Color(hex: 0x03170a))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 15)
-            .background(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing),
+            .background(LinearGradient(colors: [Color(hex: 0x5ff590), Color(hex: 0x25d65f)], startPoint: .top, endPoint: .bottom),
                         in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .shadow(color: (colors.last ?? Theme.green).opacity(0.35), radius: 14, y: 6)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .shadow(color: Theme.green.opacity(0.35), radius: 12, y: 8)
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
+    }
+}
+
+/// Botón de la IA (degradado naranja, rosa y violeta).
+struct AIButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 15)
+            .background(Theme.ai, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(color: Theme.magenta.opacity(0.35), radius: 14, y: 8)
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
 
 struct TintButtonStyle: ButtonStyle {
-    var color: Color = .white
+    var color: Color? = nil
     func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         configuration.label
             .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(color)
+            .foregroundStyle(color ?? Theme.text)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 13)
-            .background(color.opacity(configuration.isPressed ? 0.2 : 0.12),
-                        in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .padding(.vertical, 14)
+            .background(color?.opacity(0.16) ?? .white.opacity(0.08), in: shape)
+            .overlay(shape.strokeBorder(.white.opacity(color == nil ? 0.08 : 0), lineWidth: 1))
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
@@ -168,8 +228,44 @@ struct TintButtonStyle: ButtonStyle {
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.spring(response: 0.3, dampingFraction: 0.65), value: configuration.isPressed)
+    }
+}
+
+/// Selector en forma de píldora (actividad, género).
+struct PillSegment<T: Hashable>: View {
+    let options: [(value: T, title: String, icon: String?)]
+    @Binding var selection: T
+    var inset: CGFloat = 4
+    @Namespace private var ns
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(options, id: \.value) { o in
+                Button {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { selection = o.value }
+                } label: {
+                    HStack(spacing: 6) {
+                        if let icon = o.icon { Ic(icon, 17) }
+                        Text(o.title).lineLimit(1)
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(selection == o.value ? Theme.text : Theme.sub)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .background {
+                        if selection == o.value {
+                            Capsule().fill(.white.opacity(0.13)).matchedGeometryEffect(id: "sel", in: ns)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+            }
+        }
+        .padding(inset)
+        .background(GlassSurface(radius: 30))
     }
 }
 
@@ -180,17 +276,21 @@ struct ValueStepper: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            Button(action: minus) { Image(systemName: "minus").frame(width: 32, height: 32) }
+            Button(action: minus) { Text("−").frame(width: 32, height: 32).contentShape(Rectangle()) }
             Text(text)
                 .font(.system(size: 15, weight: .semibold).monospacedDigit())
-                .frame(minWidth: 66)
+                .foregroundStyle(Theme.text)
+                .frame(minWidth: 62)
+                .lineLimit(1)
                 .contentTransition(.numericText())
-            Button(action: plus) { Image(systemName: "plus").frame(width: 32, height: 32) }
+            Button(action: plus) { Text("+").frame(width: 32, height: 32).contentShape(Rectangle()) }
         }
-        .foregroundStyle(.white)
+        .font(.system(size: 20))
+        .foregroundStyle(Theme.sub)
         .buttonStyle(PressStyle())
         .padding(2)
         .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .fixedSize()
     }
 }
 
@@ -199,35 +299,37 @@ struct OptionRow: View {
     let selected: Bool
     var icon: String? = nil
     var iconColor: Color = Theme.green
+    var chipFill: Color = .white.opacity(0.07)
     let title: String
     let detail: String
     let action: () -> Void
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         Button(action: action) {
             HStack(spacing: 12) {
-                if let icon { IconChip(icon: icon, color: selected ? iconColor : Theme.sub, size: 38) }
+                if let icon {
+                    IconChip(icon: icon, color: selected ? iconColor : Theme.sub, size: 38, fill: chipFill)
+                }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                    Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
                     Text(detail).font(.system(size: 12)).foregroundStyle(Theme.sub)
                 }
-                Spacer()
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
                 ZStack {
-                    Circle().strokeBorder(selected ? Theme.green : .white.opacity(0.25), lineWidth: 2)
+                    Circle().strokeBorder(selected ? Theme.green : Theme.faint, lineWidth: 2)
                     if selected {
                         Circle().fill(Theme.green)
-                        Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(.black)
+                        Ic("check", 14, bold: true).foregroundStyle(Color(hex: 0x03170a))
+                            .transition(.scale)
                     }
                 }
-                .frame(width: 24, height: 24)
+                .frame(width: 22, height: 22)
             }
             .padding(12)
-            .background {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(selected ? Theme.green.opacity(0.1) : .clear)
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(selected ? Theme.green.opacity(0.35) : .clear, lineWidth: 1))
-            }
+            .background(shape.fill(selected ? Theme.green.opacity(0.1) : .clear))
+            .overlay(shape.strokeBorder(selected ? Theme.green.opacity(0.35) : .clear, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -239,26 +341,36 @@ struct OptionRow: View {
 struct SettingRow<Trailing: View>: View {
     var icon: String? = nil
     var color: Color = Theme.sub
+    var chip = false
     let title: String
     var detail: String? = nil
+    var titleWeight: Font.Weight = .regular
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
         HStack(spacing: 12) {
-            if let icon { IconChip(icon: icon, color: color, size: 36) }
+            if let icon {
+                if chip { IconChip(icon: icon, color: color, size: 36, iconSize: 19) }
+                else { Ic(icon, 20).foregroundStyle(color) }
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 16, weight: .semibold))
+                Text(title).font(.system(size: 16, weight: detail == nil ? titleWeight : .semibold))
                 if let detail { Text(detail).font(.system(size: 12)).foregroundStyle(Theme.sub) }
             }
             Spacer(minLength: 8)
             trailing()
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 11)
     }
 }
 
-struct Divider8: View {
+struct Hairline: View {
     var body: some View { Rectangle().fill(Theme.line).frame(height: 1) }
+}
+
+struct VerticalHairline: View {
+    var height: CGFloat = 40
+    var body: some View { Rectangle().fill(Theme.line).frame(width: 1, height: height) }
 }
 
 // MARK: - Números que cuentan hacia arriba
@@ -310,15 +422,70 @@ struct ProgressBar: View {
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
-                Capsule().fill(color.opacity(0.16))
+                Capsule().fill(.white.opacity(0.08))
                 Capsule().fill(color)
-                    .frame(width: max(g.size.width * min(max(shown, 0), 1), height))
-                    .shadow(color: color.opacity(0.5), radius: 4)
+                    .frame(width: g.size.width * min(max(shown, 0), 1))
             }
         }
         .frame(height: height)
-        .onAppear { withAnimation(.spring(response: 1.0, dampingFraction: 0.9).delay(0.15)) { shown = value } }
+        .onAppear { withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.9).delay(0.25)) { shown = value } }
         .onChange(of: value) { _, v in withAnimation(.spring(response: 0.6, dampingFraction: 0.85)) { shown = v } }
+    }
+}
+
+/// Barras por día (historial de recorridos y de calorías).
+struct DayBar: Identifiable {
+    let id = UUID()
+    var label: String
+    var value: Double
+    var colors: [Color]
+    var glow = false
+}
+
+struct DayBars: View {
+    let bars: [DayBar]
+    var maxValue: Double
+    var height: CGFloat = 80
+    var goal: Double? = nil
+    @State private var on = false
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 9) {
+            ForEach(Array(bars.enumerated()), id: \.element.id) { i, b in
+                VStack(spacing: 5) {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(LinearGradient(colors: b.colors, startPoint: .top, endPoint: .bottom))
+                        .frame(height: max(maxValue > 0 ? CGFloat(b.value / maxValue) * height : 0, 4))
+                        .shadow(color: b.glow ? Theme.green.opacity(0.35) : .clear, radius: 6)
+                        .scaleEffect(y: on ? 1 : 0, anchor: .bottom)
+                        .animation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.8).delay(Double(i) * 0.04), value: on)
+                    Text(b.label).font(.system(size: 11)).foregroundStyle(Theme.sub)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(height: height + 20, alignment: .bottom)
+        .overlay(alignment: .bottom) {
+            if let goal, maxValue > 0 {
+                Line().stroke(.white.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    .frame(height: 1)
+                    .offset(y: -(CGFloat(goal / maxValue) * height + 19))
+            }
+        }
+        .onAppear { on = true }
+    }
+
+    private struct Line: Shape {
+        func path(in r: CGRect) -> Path {
+            var p = Path()
+            p.move(to: CGPoint(x: r.minX, y: r.midY))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.midY))
+            return p
+        }
+    }
+
+    static func label(_ date: Date) -> String {
+        ["D", "L", "M", "X", "J", "V", "S"][Calendar.current.component(.weekday, from: date) - 1]
     }
 }
 
@@ -329,15 +496,16 @@ struct MacroColumn: View {
     let color: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Circle().fill(color).frame(width: 8, height: 8).shadow(color: color, radius: 4)
                 Text(name).font(.system(size: 12, weight: .semibold))
             }
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                AnimatedNumber(value: value).font(.system(size: 17, weight: .bold, design: .rounded))
-                Text("/ \(Int(goal)) g").font(.system(size: 12)).foregroundStyle(Theme.sub)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                AnimatedNumber(value: value).font(.system(size: 17, weight: .bold))
+                Text("/ \(Int(goal)) g").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.sub)
             }
+            .lineLimit(1).minimumScaleFactor(0.7)
             ProgressBar(value: goal > 0 ? value / goal : 0, color: color)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -352,32 +520,33 @@ struct StatTile: View {
     var decimals = 0
     var grouped = false
     let color: Color
+    var text: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: icon)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(color)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                AnimatedNumber(value: value, decimals: decimals, grouped: grouped)
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                if !unit.isEmpty { Text(unit).font(.system(size: 13)).foregroundStyle(Theme.sub) }
+            HStack(spacing: 6) {
+                Ic(icon, 17)
+                Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
             }
+            .foregroundStyle(color)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Group {
+                    if let text { Text(text).monospacedDigit() }
+                    else { AnimatedNumber(value: value, decimals: decimals, grouped: grouped) }
+                }
+                .font(.system(size: 30, weight: .bold))
+                .tracking(-0.5)
+                if !unit.isEmpty { Text(unit).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.sub) }
+            }
+            .lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glass(radius: 22, padding: 14)
+        .glass(padding: 14)
     }
 }
 
 extension ActivityKind {
-    var color: Color {
-        switch self {
-        case .walk: return Theme.blue
-        case .run: return Theme.green
-        case .bike: return Theme.orange
-        }
-    }
+    var color: Color { Theme.green }
 }
 
 struct WorkoutRow: View {
@@ -385,36 +554,27 @@ struct WorkoutRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            IconChip(icon: workout.kind.icon, color: workout.kind.color)
+            IconChip(icon: workout.kind.icon, color: Theme.green, iconSize: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(workout.kind.title).font(.system(size: 16, weight: .semibold))
-                Text(workout.startDate.formatted(.dateTime.weekday(.wide).day().month().hour().minute()))
-                    .font(.system(size: 12)).foregroundStyle(Theme.sub)
+                Text("\(Fmt.day(workout.startDate)) · \(Fmt.clock(workout.startDate))")
+                    .font(.system(size: 13)).foregroundStyle(Theme.sub)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text("\(Fmt.km(workout.distanceMeters)) km").font(.system(size: 15, weight: .bold, design: .rounded))
-                Text(Fmt.duration(workout.movingSeconds)).font(.system(size: 12)).foregroundStyle(Theme.sub)
+                Text("\(Fmt.km(workout.distanceMeters)) km").font(.system(size: 16, weight: .bold).monospacedDigit())
+                Text(Fmt.duration(workout.movingSeconds)).font(.system(size: 13).monospacedDigit()).foregroundStyle(Theme.sub)
             }
+            Ic("chev", 16).foregroundStyle(Theme.faint)
         }
-        .padding(.vertical, 8)
+        .foregroundStyle(Theme.text)
+        .padding(.vertical, 11)
         .contentShape(Rectangle())
     }
 }
 
-struct Avatar: View {
-    var size: CGFloat = 60
-    var body: some View {
-        ZStack {
-            Circle().fill(LinearGradient(colors: [Theme.green, Theme.blue], startPoint: .topLeading, endPoint: .bottomTrailing))
-            Image(systemName: "person.fill")
-                .font(.system(size: size * 0.48, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.92))
-                .offset(y: size * 0.05)
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-    }
+extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
 /// Logo de FitHub (anillo verde).
@@ -443,14 +603,16 @@ struct ToastView: View {
     let toast: Toast
     var body: some View {
         HStack(spacing: 12) {
-            IconChip(icon: toast.icon, color: toast.color, size: 36)
+            IconChip(icon: toast.icon, color: toast.color, size: 36, iconSize: 19)
             VStack(alignment: .leading, spacing: 1) {
                 Text("FITHUB · ahora").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.sub)
                 Text(toast.text).font(.system(size: 14, weight: .semibold))
             }
             Spacer()
         }
-        .glass(radius: 22, padding: 13)
+        .padding(13)
+        .background(GlassSurface(radius: 26))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .padding(.horizontal, 12)
     }
 }

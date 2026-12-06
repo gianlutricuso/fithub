@@ -22,41 +22,32 @@ struct TodayView: View {
 
     var body: some View {
         let s = snap
-        let left = plan.kcal - s.caloriesIn
+        let w = week
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
-                    ScreenHeader(kicker: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)),
+                VStack(spacing: 12) {
+                    ScreenHeader(kicker: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Fmt.locale)),
                                  title: "Hoy",
-                                 trailing: AnyView(
-                                    Button { router.tab = .account } label: {
-                                        Image(systemName: "person.fill")
-                                            .font(.system(size: 17, weight: .semibold))
-                                            .frame(width: 42, height: 42)
-                                            .glass(radius: 21, padding: 0)
-                                    }.buttonStyle(PressStyle())
-                                 ))
+                                 trailing: AnyView(RoundGlassButton(icon: "user") { router.tab = .account }))
                         .rise(0)
 
-                    ringCard(s, left: left).rise(1)
-                    CoachCard(report: Coach.cached() ?? Coach.local(week, goal: profile.goal)) {
+                    ringCard(s).rise(1)
+                    CoachCard(report: Coach.cached() ?? Coach.local(w, goal: profile.goal), score: w.score) {
                         router.showCoach = true
                     }
                     .rise(2)
                     totalsRow(s).rise(3)
                     if let start = gym.openVisitStart { gymBanner(start).rise(4) }
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                        StatTile(icon: "shoeprints.fill", title: "Pasos", value: Double(s.steps), grouped: true, color: Theme.blue)
-                        StatTile(icon: "flame.fill", title: "Activas", value: s.caloriesOut.rounded(), unit: "kcal", color: Theme.orange)
-                        StatTile(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", title: "Recorrido",
-                                 value: s.distanceKm, unit: "km", decimals: 1, color: Theme.green)
-                        StatTile(icon: "dumbbell.fill", title: "Gym semana", value: Double(s.gymMinutesWeek), unit: "min", color: Theme.purple)
+                        StatTile(icon: "steps", title: "Pasos", value: Double(s.steps), grouped: true, color: Theme.blue)
+                        StatTile(icon: "flame", title: "Activas", value: s.caloriesOut.rounded(), unit: "kcal", color: Theme.orange)
+                        StatTile(icon: "route", title: "Recorrido", value: s.distanceKm, unit: "km", decimals: 1, color: Theme.green)
+                        StatTile(icon: "dumbbell", title: "Gym semana", value: Double(s.gymMinutesWeek), unit: "min", color: Theme.purple)
                     }
                     .rise(5)
                     WaterCard().rise(6)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 110)
+                .page()
             }
             .refreshable { await health.refreshToday() }
             .screen()
@@ -65,8 +56,9 @@ struct TodayView: View {
 
     // MARK: Anillo
 
-    private func ringCard(_ s: FitSnapshot, left: Double) -> some View {
-        VStack(spacing: 18) {
+    private func ringCard(_ s: FitSnapshot) -> some View {
+        let left = plan.kcal - s.caloriesIn
+        return VStack(spacing: 18) {
             ZStack {
                 DayRings(kcal: s.progress,
                          protein: plan.protein > 0 ? s.protein / plan.protein : 0,
@@ -75,7 +67,8 @@ struct TodayView: View {
                 VStack(spacing: 1) {
                     Text("CONSUMIDAS").font(.system(size: 10, weight: .bold)).tracking(0.8).foregroundStyle(Theme.sub)
                     AnimatedNumber(value: s.caloriesIn.rounded())
-                        .font(.system(size: 40, weight: .heavy, design: .rounded))
+                        .font(.system(size: 40, weight: .heavy))
+                        .tracking(-0.5)
                     Text("de \(Int(plan.kcal)) kcal").font(.system(size: 12)).foregroundStyle(Theme.sub)
                     Text(left >= 0 ? "Quedan \(Int(left))" : "Te pasaste \(Int(-left))")
                         .font(.system(size: 11, weight: .bold))
@@ -91,30 +84,30 @@ struct TodayView: View {
                 MacroColumn(name: "Grasas", value: s.fat.rounded(), goal: plan.fat, color: Theme.blue)
             }
 
-            Button { router.showAddFood = true } label: {
-                Label("Agregar comida", systemImage: "camera.fill")
-            }
-            .buttonStyle(PrimaryButtonStyle())
+            Button { router.showAddFood = true } label: { IconText(icon: "camera", text: "Agregar comida") }
+                .buttonStyle(PrimaryButtonStyle())
         }
-        .padding(.top, 6)
+        .padding(.top, 4)
         .glass(padding: 18)
     }
 
     private func totalsRow(_ s: FitSnapshot) -> some View {
-        HStack {
-            total("fork.knife", Theme.green, s.caloriesIn, "Comida")
-            Rectangle().fill(Theme.line).frame(width: 1, height: 40)
-            total("flame.fill", Theme.orange, s.caloriesOut, "Ejercicio")
-            Rectangle().fill(Theme.line).frame(width: 1, height: 40)
-            total("equal.circle.fill", Theme.blue, s.caloriesIn - s.caloriesOut, "Neto")
+        HStack(spacing: 0) {
+            total("food", Theme.green, s.caloriesIn, "Comida")
+            VerticalHairline()
+            total("flame", Theme.orange, s.caloriesOut, "Ejercicio")
+            VerticalHairline()
+            total("balance", Theme.blue, s.caloriesIn - s.caloriesOut, "Neto")
         }
-        .glass(padding: 14)
+        .padding(.vertical, 14)
+        .padding(.horizontal, 8)
+        .glass(padding: 0)
     }
 
     private func total(_ icon: String, _ color: Color, _ value: Double, _ label: String) -> some View {
         VStack(spacing: 3) {
-            Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(color)
-            AnimatedNumber(value: value.rounded()).font(.system(size: 18, weight: .bold, design: .rounded))
+            Ic(icon, 18).foregroundStyle(color)
+            AnimatedNumber(value: value.rounded()).font(.system(size: 18, weight: .bold))
             Text(label).font(.system(size: 11)).foregroundStyle(Theme.sub)
         }
         .frame(maxWidth: .infinity)
@@ -123,19 +116,19 @@ struct TodayView: View {
     private func gymBanner(_ start: Date) -> some View {
         Button { router.tab = .gym } label: {
             HStack(spacing: 12) {
-                IconChip(icon: "dumbbell.fill", color: Theme.purple)
+                IconChip(icon: "dumbbell", color: Theme.purple, iconSize: 22)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Estás en el gimnasio").font(.system(size: 16, weight: .bold))
                     TimelineView(.periodic(from: .now, by: 30)) { _ in
-                        Text("Desde las \(start.formatted(date: .omitted, time: .shortened)) · \(Fmt.minutes(Date().timeIntervalSince(start) / 60))")
+                        Text("Desde las \(Fmt.clock(start)) · \(Fmt.minutes(Date().timeIntervalSince(start) / 60))")
                             .font(.system(size: 13)).foregroundStyle(Theme.sub)
                     }
                 }
                 Spacer()
                 PulseDot(color: Theme.purple)
             }
-            .foregroundStyle(.white)
-            .glass(padding: 14, border: Theme.purple.opacity(0.4))
+            .foregroundStyle(Theme.text)
+            .glass(border: Theme.purple.opacity(0.4))
         }
         .buttonStyle(PressStyle())
     }
@@ -153,12 +146,12 @@ struct WaterCard: View {
         let done = min(profile.waterToday / 250, n)
         VStack(spacing: 14) {
             HStack(spacing: 12) {
-                IconChip(icon: "drop.fill", color: Theme.blue)
+                IconChip(icon: "drop", color: Theme.blue)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Agua").font(.system(size: 16, weight: .bold))
                     HStack(spacing: 0) {
                         AnimatedNumber(value: Double(profile.waterToday))
-                        Text(" de \(goal) ml")
+                        Text(verbatim: " de \(goal) ml")
                     }
                     .font(.system(size: 13)).foregroundStyle(Theme.sub)
                 }
@@ -167,21 +160,22 @@ struct WaterCard: View {
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) { profile.addWater(250) }
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     let reached = profile.waterToday >= goal
-                    router.show(Toast(icon: "drop.fill",
+                    router.show(Toast(icon: "drop",
                                       text: reached ? "Llegaste a tu meta de agua" : "Sumaste 250 ml de agua",
                                       color: Theme.blue))
                 } label: {
-                    Label("250 ml", systemImage: "plus")
+                    IconText(icon: "plus", text: "250 ml", size: 16)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Theme.blue)
                         .padding(.horizontal, 14).padding(.vertical, 9)
-                        .background(Theme.blue.opacity(0.14), in: Capsule())
+                        .background(.white.opacity(0.08), in: Capsule())
+                        .overlay(Capsule().strokeBorder(.white.opacity(0.08), lineWidth: 1))
                 }
                 .buttonStyle(PressStyle())
             }
             HStack(spacing: 4) {
                 ForEach(0..<n, id: \.self) { i in
-                    Capsule()
+                    RoundedRectangle(cornerRadius: 4)
                         .fill(i < done
                               ? AnyShapeStyle(LinearGradient(colors: [Theme.sky, Theme.blue], startPoint: .leading, endPoint: .trailing))
                               : AnyShapeStyle(Theme.blue.opacity(0.14)))
@@ -199,48 +193,63 @@ struct WaterCard: View {
 
 struct CoachCard: View {
     let report: CoachReport
+    let score: Int
     let open: () -> Void
 
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    IconChip(icon: "sparkles", color: Theme.magenta, size: 36)
-                    VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 12) {
+                    Ic("sparkle", 20, bold: true)
+                        .foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .background(Theme.ai, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .shadow(color: Theme.magenta.opacity(0.4), radius: 8, y: 4)
+                    VStack(alignment: .leading, spacing: 2) {
                         Text("Coach IA").font(.system(size: 16, weight: .bold))
-                        Text(report.byAI ? "Análisis de tu semana" : "Tu semana en resumen")
-                            .font(.system(size: 12)).foregroundStyle(Theme.sub)
+                        Text("Tu semana · \(score)/100").font(.system(size: 12)).foregroundStyle(Theme.sub)
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.sub)
+                    Ic("chev", 18).foregroundStyle(Theme.faint)
                 }
-                Text(report.summary)
-                    .font(.system(size: 15))
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
                 if let tip = report.tips.first {
                     HStack(alignment: .top, spacing: 10) {
-                        IconChip(icon: tip.icon, color: tip.color, size: 30)
+                        RoundedRectangle(cornerRadius: 2).fill(tip.color).frame(width: 3)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(tip.category.uppercased()).font(.system(size: 10, weight: .bold)).tracking(0.6).foregroundStyle(tip.color)
-                            Text(tip.title).font(.system(size: 14, weight: .semibold))
-                                .multilineTextAlignment(.leading)
+                            Text(tip.category.uppercased()).font(.system(size: 11, weight: .bold)).tracking(0.5).foregroundStyle(tip.color)
+                            Text(tip.title).font(.system(size: 16, weight: .semibold))
                                 .fixedSize(horizontal: false, vertical: true)
+                            Text(tip.body).font(.system(size: 13)).foregroundStyle(Theme.sub)
+                                .lineSpacing(2)
+                                .lineLimit(2)
                         }
+                        .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                     }
-                    .padding(12)
-                    .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 if report.tips.count > 1 {
                     HStack(spacing: 6) {
                         ForEach(report.tips.dropFirst()) { t in Circle().fill(t.color).frame(width: 7, height: 7) }
-                        Text("\(report.tips.count - 1) tips más").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                        Text(report.tips.count == 2 ? "1 tip más" : "\(report.tips.count - 1) tips más")
+                            .font(.system(size: 12)).foregroundStyle(Theme.sub)
+                            .padding(.leading, 2)
                     }
                 }
             }
-            .foregroundStyle(.white)
-            .glass(border: Theme.magenta.opacity(0.28))
+            .foregroundStyle(Theme.text)
+            .padding(16)
+            .frame(maxWidth: .infinity)
+            .background {
+                ZStack {
+                    GlassSurface()
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(LinearGradient(stops: [.init(color: Theme.orange.opacity(0.13), location: 0),
+                                                     .init(color: Theme.magenta.opacity(0.07), location: 0.5),
+                                                     .init(color: Theme.purple.opacity(0.13), location: 1)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                }
+            }
         }
         .buttonStyle(PressStyle())
     }

@@ -2,6 +2,37 @@ import SwiftUI
 import SwiftData
 import PhotosUI
 
+/// Barra superior de las hojas: botón, título y acción.
+struct SheetHeader<Leading: View, Trailing: View>: View {
+    let title: String
+    @ViewBuilder var leading: () -> Leading
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        ZStack {
+            Text(title).font(.system(size: 17, weight: .bold))
+            HStack {
+                leading()
+                Spacer()
+                trailing()
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 22)
+        .padding(.bottom, 10)
+    }
+}
+
+extension View {
+    /// Fondo de las hojas, como en la maqueta.
+    func sheetStyle() -> some View {
+        self
+            .presentationBackground(Color(hex: 0x161618, alpha: 0.96))
+            .presentationCornerRadius(30)
+            .presentationDragIndicator(.visible)
+    }
+}
+
 struct AddFoodView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -25,6 +56,8 @@ struct AddFoodView: View {
     @State private var fat: Double = 0
     @State private var notes = ""
     @State private var showResult = false
+    @State private var itemKcal: [Double] = []
+    @FocusState private var typing: Bool
 
     private static let meals = ["Desayuno", "Almuerzo", "Merienda", "Cena", "Snack"]
 
@@ -38,209 +71,259 @@ struct AddFoodView: View {
         }
     }
 
-    private var hasKey: Bool { ClaudeService.hasKey }
+    private var hasKey: Bool { ClaudeService.hasKey || Demo.active }
     private var canAnalyze: Bool {
         hasKey && !loading && (image != nil || !text.trimmingCharacters(in: .whitespaces).isEmpty)
     }
     private var canSave: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && calories > 0 }
+    private var modelName: String { profile.model == ClaudeService.sonnetModel ? "Sonnet 5.5" : "Haiku 5.5" }
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            SheetHeader(title: "Agregar comida") {
+                Button("Cancelar") { dismiss() }.font(.system(size: 16)).foregroundStyle(Theme.sub)
+            } trailing: {
+                Button("Guardar") { save() }
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(canSave ? Theme.green : Theme.faint)
+                    .disabled(!canSave)
+            }
+
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: 12) {
                     photoCard
-                    describeCard
-                    if showResult { resultCard.transition(.move(edge: .bottom).combined(with: .opacity)) }
-                    if !showResult {
+                    describeField
+                    Button { analyze() } label: {
+                        IconText(icon: "sparkle", text: loading ? "Analizando…" : "Analizar con IA")
+                    }
+                    .buttonStyle(AIButtonStyle())
+                    .disabled(!canAnalyze)
+                    .opacity(canAnalyze || loading ? 1 : 0.35)
+
+                    Text(hasKey ? "con Claude \(modelName)" : "Para analizar cargá tu API key de Claude en Cuenta.")
+                        .font(.system(size: 12)).foregroundStyle(Theme.sub)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, -6)
+
+                    if let errorText {
+                        Text(errorText).font(.system(size: 13)).foregroundStyle(Theme.pink)
+                    }
+                    if loading {
+                        VStack(spacing: 10) {
+                            Shimmer(width: 0.6)
+                            Shimmer()
+                            Shimmer(width: 0.8)
+                        }
+                        .glass()
+                    }
+                    if showResult && !loading {
+                        result.transition(.move(edge: .bottom).combined(with: .opacity))
+                    } else if !loading {
                         Button("Completar a mano") { withAnimation(.spring) { showResult = true } }
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(Theme.sub)
                     }
                 }
-                .padding(16)
+                .padding(.horizontal, 16)
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            .background(AppBackground())
-            .navigationTitle("Agregar comida")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Guardar") { save() }.bold().disabled(!canSave)
-                }
-            }
-            .fullScreenCover(isPresented: $showCamera) {
-                CameraPicker(image: $image).ignoresSafeArea()
-            }
-            .onChange(of: photoItem) { _, item in
-                guard let item else { return }
-                Task {
-                    if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
-                        withAnimation(.spring) { image = img }
-                    }
+        }
+        .foregroundStyle(Theme.text)
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker(image: $image).ignoresSafeArea()
+        }
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
+                    withAnimation(.spring) { image = img }
                 }
             }
         }
-        .presentationBackground(.black)
+        .sheetStyle()
     }
 
     // MARK: Foto
 
-    private var photoCard: some View {
-        VStack(spacing: 12) {
-            ZStack {
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFill()
-                        .frame(height: 220).frame(maxWidth: .infinity).clipped()
-                        .overlay(alignment: .topTrailing) {
-                            Button { withAnimation { self.image = nil; photoItem = nil } } label: {
-                                Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
-                                    .frame(width: 30, height: 30).background(.ultraThinMaterial, in: Circle())
-                            }
-                            .padding(10)
-                        }
-                } else {
-                    VStack(spacing: 10) {
-                        Image(systemName: "camera.viewfinder").font(.system(size: 44, weight: .light)).foregroundStyle(Theme.green)
-                        Text("Sacale una foto a tu plato").font(.system(size: 16, weight: .semibold))
-                        Text("La IA reconoce la comida y estima las porciones").font(.system(size: 12)).foregroundStyle(Theme.sub)
+    @ViewBuilder private var photoCard: some View {
+        if let image {
+            Image(uiImage: image).resizable().scaledToFill()
+                .frame(height: 200).frame(maxWidth: .infinity).clipped()
+                .overlay(alignment: .topTrailing) {
+                    Button("Cambiar") { withAnimation { self.image = nil; photoItem = nil } }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .padding(10)
+                }
+                .mapFrame()
+        } else {
+            VStack(spacing: 0) {
+                Ic("camera", 30)
+                    .foregroundStyle(Theme.green)
+                    .frame(width: 64, height: 64)
+                    .background(LinearGradient(colors: [Theme.green.opacity(0.25), Theme.blue.opacity(0.25)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                                in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .padding(.bottom, 10)
+                Text("Sacale una foto a tu comida").font(.system(size: 16, weight: .bold))
+                Text("La IA reconoce el plato y estima las porciones")
+                    .font(.system(size: 13)).foregroundStyle(Theme.sub)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 3).padding(.bottom, 14)
+                HStack(spacing: 10) {
+                    Button { if UIImagePickerController.isSourceTypeAvailable(.camera) { showCamera = true } } label: {
+                        IconText(icon: "camera", text: "Cámara", size: 18, bold: false)
                     }
-                    .frame(height: 180).frame(maxWidth: .infinity)
-                    .background(RadialGradient(colors: [Theme.green.opacity(0.14), .clear], center: .center, startRadius: 0, endRadius: 160))
+                    .buttonStyle(TintButtonStyle())
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        IconText(icon: "photo", text: "Galería", size: 18, bold: false)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Theme.text)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-
-            HStack(spacing: 10) {
-                if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    Button { showCamera = true } label: { Label("Cámara", systemImage: "camera.fill") }
-                        .buttonStyle(TintButtonStyle(color: Theme.green))
-                }
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    Label("Galería", systemImage: "photo.on.rectangle")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
-                        .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                }
-            }
+            .padding(.vertical, 26).padding(.horizontal, 16)
+            .frame(maxWidth: .infinity)
+            .background(GlassSurface(border: .clear))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(.white.opacity(0.18), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
         }
-        .glass(padding: 12)
     }
 
-    // MARK: Descripción + IA
-
-    private var describeCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Contale qué comiste").font(.system(size: 15, weight: .bold))
-            TextField("Ej: 2 porciones de milanesa con puré", text: $text, axis: .vertical)
-                .lineLimit(2...5)
-                .padding(12)
-                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            Button { analyze() } label: {
-                HStack(spacing: 8) {
-                    if loading { ProgressView().tint(.black) } else { Image(systemName: "sparkles") }
-                    Text(loading ? "Analizando…" : "Analizar con IA")
-                }
-            }
-            .buttonStyle(PrimaryButtonStyle(colors: [Theme.magenta, Theme.purple]))
-            .disabled(!canAnalyze)
-            .opacity(canAnalyze || loading ? 1 : 0.45)
-
-            if !hasKey {
-                Text("Para el análisis automático cargá tu API key de Claude en Cuenta. También podés completar todo a mano.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.sub)
-            }
-            if let errorText {
-                Text(errorText).font(.system(size: 13)).foregroundStyle(Theme.pink)
-            }
-        }
-        .glass()
+    private var describeField: some View {
+        TextField("Contale qué comiste o aclarale algo. Ej: fideos con tuco, porción grande, con queso rallado",
+                  text: $text, axis: .vertical)
+            .font(.system(size: 15))
+            .lineLimit(3...6)
+            .focused($typing)
+            .padding(.horizontal, 14).padding(.vertical, 13)
+            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(typing ? Theme.green.opacity(0.5) : .white.opacity(0.08), lineWidth: 1))
     }
 
     // MARK: Resultado editable
 
-    private var resultCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Resultado").font(.system(size: 15, weight: .bold))
-                Spacer()
-                if viaClaude, let c = analysis?.confidence {
-                    Label("Confianza \(c)", systemImage: "sparkles").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.magenta)
+    private var result: some View {
+        VStack(spacing: 12) {
+            VStack(spacing: 6) {
+                Text(viaClaude ? "ESTIMACIÓN" : "A MANO").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.sub)
+                TextField("Nombre de la comida", text: $name, axis: .vertical)
+                    .font(.system(size: 18, weight: .bold))
+                    .multilineTextAlignment(.center)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    TextField("0", value: $calories, format: .number)
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize()
+                    Text("kcal")
                 }
-            }
-            TextField("Nombre de la comida", text: $name)
-                .font(.system(size: 17, weight: .semibold))
-                .padding(12)
-                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(Self.meals, id: \.self) { m in
-                        Button { withAnimation(.spring(response: 0.3)) { meal = m } } label: {
-                            Text(m).font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(meal == m ? .black : .white)
-                                .padding(.horizontal, 12).padding(.vertical, 7)
-                                .background(meal == m ? AnyShapeStyle(Theme.green) : AnyShapeStyle(Color.white.opacity(0.08)), in: Capsule())
-                        }
-                        .buttonStyle(PressStyle())
-                    }
+                .font(.system(size: 46, weight: .heavy))
+                .foregroundStyle(LinearGradient(colors: [Theme.amber, Theme.magenta], startPoint: .leading, endPoint: .trailing))
+                HStack(spacing: 8) {
+                    macroBox("Proteína", $protein, Theme.pink)
+                    macroBox("Carbos", $carbs, Theme.orange)
+                    macroBox("Grasas", $fat, Theme.blue)
                 }
+                .padding(.top, 4)
             }
+            .glass(padding: 18)
 
-            HStack(spacing: 8) {
-                numberBox("kcal", $calories, Theme.green)
-                numberBox("Proteína", $protein, Theme.pink)
-                numberBox("Carbos", $carbs, Theme.orange)
-                numberBox("Grasas", $fat, Theme.blue)
-            }
+            PillSegment(options: Self.meals.map { (value: $0, title: $0, icon: String?.none) }, selection: $meal)
 
-            if let items = analysis?.items, !items.isEmpty {
-                VStack(spacing: 6) {
+            if let items = analysis?.items, !items.isEmpty, itemKcal.count == items.count {
+                SectionLabel("Detalle · podés corregirlo")
+                VStack(spacing: 0) {
                     ForEach(items.indices, id: \.self) { i in
-                        HStack {
-                            Text(items[i].name)
-                            if let g = items[i].grams { Text("\(Int(g)) g").foregroundStyle(Theme.sub) }
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(items[i].name).font(.system(size: 16, weight: .semibold))
+                                if let g = items[i].grams {
+                                    Text("\(Int(g)) g aprox.").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                                }
+                            }
                             Spacer()
-                            Text("\(Int(items[i].calories ?? 0)) kcal").foregroundStyle(Theme.sub)
+                            TextField("0", value: itemBinding(i), format: .number)
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                                .font(.system(size: 15, weight: .semibold))
+                                .padding(.horizontal, 9).padding(.vertical, 7)
+                                .frame(width: 78)
+                                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            Text("kcal").font(.system(size: 13)).foregroundStyle(Theme.sub)
                         }
-                        .font(.system(size: 13))
+                        .padding(.vertical, 11)
+                        if i < items.count - 1 { Hairline() }
                     }
                 }
-                .padding(12)
-                .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            }
-            if !notes.isEmpty {
-                Text(notes).font(.system(size: 12)).foregroundStyle(Theme.sub)
+                .padding(.horizontal, 16).padding(.vertical, 4)
+                .glass(padding: 0)
             }
 
-            Button { save() } label: { Label("Guardar comida", systemImage: "checkmark") }
+            if !notes.isEmpty {
+                HStack(alignment: .top, spacing: 10) {
+                    Ic("sparkle", 18).foregroundStyle(Theme.pink)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(notes).font(.system(size: 13)).foregroundStyle(Theme.sub).lineSpacing(3)
+                        if let c = analysis?.confidence {
+                            Text("Confianza: \(c).").font(.system(size: 13, weight: .bold))
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .glass()
+            }
+
+            Button { save() } label: { IconText(icon: "check", text: "Guardar comida") }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!canSave)
-                .opacity(canSave ? 1 : 0.45)
+                .opacity(canSave ? 1 : 0.35)
         }
-        .glass()
     }
 
-    private func numberBox(_ title: String, _ value: Binding<Double>, _ color: Color) -> some View {
-        VStack(spacing: 4) {
-            TextField("0", value: value, format: .number)
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.center)
-                .font(.system(size: 18, weight: .bold, design: .rounded))
-                .foregroundStyle(color)
+    private func macroBox(_ title: String, _ value: Binding<Double>, _ color: Color) -> some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 3) {
+                TextField("0", value: value, format: .number)
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize()
+                Text("g")
+            }
+            .font(.system(size: 17, weight: .heavy))
+            .foregroundStyle(color)
             Text(title).font(.system(size: 11)).foregroundStyle(Theme.sub)
         }
-        .padding(.vertical, 10)
+        .padding(8)
         .frame(maxWidth: .infinity)
-        .background(color.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    /// Corregir un ingrediente ajusta el total y los macros en proporción.
+    private func itemBinding(_ i: Int) -> Binding<Double> {
+        Binding(get: { i < itemKcal.count ? itemKcal[i] : 0 }, set: { v in
+            guard i < itemKcal.count else { return }
+            itemKcal[i] = v
+            let total = itemKcal.reduce(0, +)
+            guard calories > 0, total > 0 else { calories = total; return }
+            let f = total / calories
+            calories = total.rounded()
+            protein = (protein * f).rounded()
+            carbs = (carbs * f).rounded()
+            fat = (fat * f).rounded()
+        })
     }
 
     @MainActor
     private func analyze() {
+        typing = false
         loading = true
         errorText = nil
         let currentText = text, currentImage = image, currentModel = profile.model
@@ -256,6 +339,7 @@ struct AddFoodView: View {
                     carbs = (r.carbs_g ?? 0).rounded()
                     fat = (r.fat_g ?? 0).rounded()
                     notes = r.notes ?? ""
+                    itemKcal = (r.items ?? []).map { ($0.calories ?? 0).rounded() }
                     showResult = true
                 }
             } catch {
@@ -276,7 +360,7 @@ struct AddFoodView: View {
         try? context.save()
         WidgetBridge.refresh(context: context)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        Router.shared.show(Toast(icon: "checkmark", text: "Sumaste \(Int(calories)) kcal · \(meal)"))
+        Router.shared.show(Toast(icon: "check", text: "Sumaste \(Int(calories)) kcal · \(meal)"))
         dismiss()
     }
 }
