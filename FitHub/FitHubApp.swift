@@ -3,6 +3,7 @@ import SwiftData
 
 @main
 struct FitHubApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     let container: ModelContainer
 
     init() {
@@ -18,6 +19,8 @@ struct FitHubApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .preferredColorScheme(.dark)
+                .tint(Theme.green)
         }
         .modelContainer(container)
     }

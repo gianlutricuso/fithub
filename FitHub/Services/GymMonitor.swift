@@ -120,7 +120,7 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
         ctx.insert(GymVisit(arrival: .now, automatic: automatic))
         try? ctx.save()
         openVisitStart = .now
-        if automatic { notify(title: "💪 ¡Llegaste al gimnasio!", body: "Empezó a correr el tiempo de tu entrenamiento.") }
+        if automatic { notify(title: "Llegaste al gimnasio", body: "Empecé a contar tu tiempo. Buen entreno.") }
         WidgetBridge.refresh(context: ctx)
     }
 
@@ -134,7 +134,7 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
         if automatic && mins < minVisitMinutes {
             ctx.delete(visit)   // falso positivo (pasaste cerca)
         } else if automatic {
-            notify(title: "✅ Entrenamiento terminado", body: "Estuviste \(Fmt.minutes(mins)) en el gimnasio.")
+            notify(title: "Entrenamiento terminado", body: "Estuviste \(Fmt.minutes(mins)) en el gimnasio.")
         }
         try? ctx.save()
         openVisitStart = nil
@@ -142,10 +142,12 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private func notify(title: String, body: String) {
+        guard (UserDefaults.standard.object(forKey: "n.gym") as? Bool) ?? true else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.sound = .default
+        content.userInfo = ["action": "gym"]
         UNUserNotificationCenter.current()
             .add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }

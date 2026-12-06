@@ -25,7 +25,7 @@ enum ClaudeError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noKey: return "Falta la API key de Claude. Cargala en Hoy ▸ Ajustes."
+        case .noKey: return "Falta la API key de Claude. Cargala en la pestaña Cuenta."
         case .badResponse: return "Respuesta inesperada del servidor."
         case .parse: return "No pude interpretar la respuesta de Claude. Probá de nuevo o agregá más detalle."
         case .api(let code, let msg): return "Error de la API (\(code)): \(msg)"
@@ -35,7 +35,9 @@ enum ClaudeError: LocalizedError {
 
 /// Cliente mínimo de la API Messages de Anthropic (https://api.anthropic.com/v1/messages).
 enum ClaudeService {
-    static let defaultModel = "claude-sonnet-5-5"
+    /// Haiku alcanza para fotos de comida y tips; Sonnet queda como opción en Cuenta.
+    static let defaultModel = "claude-haiku-5-5"
+    static let sonnetModel = "claude-sonnet-5-5"
     static let keyName = "claudeAPIKey"
     private static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
 
@@ -88,6 +90,27 @@ enum ClaudeService {
         ]
         _ = try await send(body: body, key: key)
     }
+
+    /// Pedido de texto simple (lo usa el Coach IA). Devuelve el texto de la respuesta.
+    static func complete(system: String, user: String, model: String, maxTokens: Int = 1500) async throws -> String {
+        guard let key = Keychain.get(keyName), !key.isEmpty else { throw ClaudeError.noKey }
+        let body: [String: Any] = [
+            "model": model, "max_tokens": maxTokens, "system": system,
+            "messages": [["role": "user", "content": user]]
+        ]
+        return try await send(body: body, key: key)
+    }
+
+    /// Extrae el primer objeto JSON de un texto y lo decodifica.
+    static func decodeJSON<T: Decodable>(_ type: T.Type, from text: String) throws -> T {
+        guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start < end,
+              let data = String(text[start...end]).data(using: .utf8),
+              let result = try? JSONDecoder().decode(T.self, from: data)
+        else { throw ClaudeError.parse }
+        return result
+    }
+
+    static var hasKey: Bool { !(Keychain.get(keyName) ?? "").isEmpty }
 
     // MARK: Internals
 
