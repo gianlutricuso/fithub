@@ -22,7 +22,10 @@ struct TrackView: View {
                 if t.state == .idle { idleView } else { activeView }
             }
             .screen()
-            .onAppear { if !Demo.active { t.askPermission() } }
+            .onAppear {
+                if !Demo.active { t.askPermission() }
+                if Demo.showWorkout { savedWorkout = workouts.first { !$0.route.isEmpty } }
+            }
             .sheet(item: $savedWorkout) { w in
                 NavigationStack { WorkoutDetailView(workout: w, isSummary: true) }
             }
@@ -130,6 +133,14 @@ struct TrackView: View {
 
     // MARK: En curso
 
+    private var liveSegments: [RouteSegment] {
+        let points = t.locations.map {
+            RoutePoint(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude,
+                       alt: $0.altitude, t: $0.timestamp.timeIntervalSince1970)
+        }
+        return RouteAnalysis.segments(points: points, kind: t.kind)
+    }
+
     private var activeView: some View {
         ScrollView {
             VStack(spacing: 12) {
@@ -140,10 +151,9 @@ struct TrackView: View {
 
                 Map(position: $liveCamera) {
                     UserAnnotation()
-                    if t.coordinates.count > 1 {
-                        MapPolyline(coordinates: t.coordinates)
-                            .stroke(LinearGradient(colors: [Theme.green, Theme.cyan], startPoint: .leading, endPoint: .trailing),
-                                    style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                    ForEach(liveSegments) { s in
+                        MapPolyline(coordinates: s.coordinates)
+                            .stroke(s.mode.color, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
                     }
                 }
                 .mapStyle(Self.mapStyle)

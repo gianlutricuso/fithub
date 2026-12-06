@@ -7,24 +7,21 @@ struct WorkoutDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let workout: Workout
     var isSummary = false
+    @State private var segments: [RouteSegment] = []
+    @State private var selected: Int?
 
     var body: some View {
         let coords = workout.coordinates
         ScrollView {
             VStack(spacing: 14) {
                 if coords.count > 1 {
-                    Map(initialPosition: .rect(mapRect(for: coords))) {
-                        MapPolyline(coordinates: coords)
-                            .stroke(LinearGradient(colors: [Theme.green, Theme.cyan], startPoint: .leading, endPoint: .trailing),
-                                    style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
-                        if let first = coords.first { Marker("Inicio", coordinate: first).tint(Theme.green) }
-                        if let last = coords.last { Marker("Fin", coordinate: last).tint(Theme.pink) }
+                    RouteMap(coordinates: coords, segments: segments, selected: $selected)
+                        .rise(0)
+                    if !segments.isEmpty {
+                        SegmentChips(segments: segments, selected: $selected)
+                        SpeedCard(segments: segments, selected: selected)
+                            .id(selected)
                     }
-                    .mapStyle(TrackView.mapStyle)
-                    .frame(height: 300)
-                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white.opacity(0.1)))
-                    .rise(0)
                 } else {
                     VStack(spacing: 8) {
                         Ic("pin", 28).foregroundStyle(Theme.sub)
@@ -62,6 +59,12 @@ struct WorkoutDetailView: View {
             .padding(.bottom, 90)
         }
         .scrollIndicators(.hidden)
+        .defaultScrollAnchor(Demo.scrolledDown ? .bottom : nil)
+        .onAppear {
+            guard segments.isEmpty else { return }
+            segments = RouteAnalysis.segments(points: workout.route, kind: workout.kind)
+            selected = Demo.selectedSegment
+        }
         .background(AppBackground())
         .navigationTitle("\(workout.kind.title) · \(workout.startDate.formatted(.dateTime.day().month()))")
         .navigationBarTitleDisplayMode(.inline)

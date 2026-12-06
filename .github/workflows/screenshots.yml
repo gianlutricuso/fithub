@@ -71,6 +71,9 @@ jobs:
           shot 8-cuenta-abajo -tab account -bottom
           shot 9-coach -tab today -sheet coach
           shot 10-agregar -tab today -sheet add
+          shot 11-recorrido -tab train -workout
+          shot 12-recorrido-tramo -tab train -workout -segment 1
+          shot 13-recorrido-grafico -tab train -workout -segment 1 -bottom
           for f in capturas/*.png; do sips -Z 1311 "$f" > /dev/null; done
 
       - name: Publicar capturas
