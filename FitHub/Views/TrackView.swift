@@ -46,6 +46,7 @@ struct TrackView: View {
                     .rise(1)
 
                 Map(position: $camera) { UserAnnotation() }
+                    .tint(Theme.blue)
                     .mapStyle(Self.mapStyle)
                     .mapControls { MapUserLocationButton() }
                     .frame(height: 220)
