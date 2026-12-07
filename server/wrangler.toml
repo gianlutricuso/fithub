@@ -1,5 +1,6 @@
 name = "fithub-sync"
 main = "worker.js"
+preview_urls = false
 compatibility_date = "2026-12-01"
 
 [vars]
@@ -10,4 +11,4 @@ MAX_USERS = "3"
 binding = "DB"
 database_name = "fithub"
 # Se completa con el ID que devuelve "wrangler d1 create fithub".
-database_id = ""
+database_id = "e250e825-fab0-4c6d-8018-33a0dcefc92c"

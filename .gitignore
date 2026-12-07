@@ -8,3 +8,6 @@ FitHub/Info.plist
 FitHub/FitHub.entitlements
 FitHubWidgets/Info.plist
 FitHubWidgets/FitHubWidgets.entitlements
+
+# Temporales de Wrangler
+.wrangler/

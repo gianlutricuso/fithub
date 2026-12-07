@@ -55,7 +55,7 @@ final class Backup: ObservableObject {
     static let shared = Backup()
 
     /// Dirección del servidor (ver la carpeta `server`). Vacía = las cuentas no se muestran.
-    static let server = ""
+    static let server = "https://fithub-sync.sistema-negocio.workers.dev"
 
     static var enabled: Bool { !server.isEmpty || Demo.active }
 
