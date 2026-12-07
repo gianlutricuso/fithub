@@ -25,7 +25,7 @@ open FitHub.xcodeproj
 ```
 
 1. En Xcode, seleccioná el target **FitHub** ▸ *Signing & Capabilities* ▸ elegí tu **Team**. Hacé lo mismo con **FitHubWidgets**.
-2. Si cambiás el prefijo `com.fithub`, actualizalo en `project.yml`, y el App Group (`group.com.fithub.app`) también en `Shared/FitSnapshot.swift` (variable `appGroup`).
+2. Si cambiás el prefijo `com.fithub`, actualizalo en `project.yml`, y el App Group (`group.com.fithub.app`) también en `Shared/FitSnapshot.swift` (`AppGroup.base`).
 3. Conectá tu iPhone y ejecutá (⌘R). **Usá un iPhone real**: el simulador no tiene HealthKit completo, geofencing ni cámara.
 4. Con la cuenta gratuita de Apple la app se instala 7 días y hay que reinstalarla; con la cuenta de desarrollador (99 USD/año) dura un año y podés usar TestFlight.
 

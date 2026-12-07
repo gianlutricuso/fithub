@@ -67,6 +67,12 @@ struct AccountView: View {
                             if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                         } label: { Text("Abrir Ajustes de iOS") }
                         .buttonStyle(TintButtonStyle())
+                        Text(AppGroup.id != nil
+                             ? "Widgets: conectados con la app."
+                             : "Widgets: sin conexión. La firma de esta instalación no les permite leer tus datos.")
+                            .font(.system(size: 12))
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(AppGroup.id != nil ? Theme.sub : Theme.orange)
                     }
                     .glass()
 

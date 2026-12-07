@@ -1,6 +1,41 @@
 import Foundation
 import WidgetKit
 
+/// Carpeta compartida entre la app y los widgets.
+/// Al firmar con una cuenta gratuita, Sideloadly o SideStore le cambian el nombre,
+/// así que hay que averiguar cuál quedó realmente.
+enum AppGroup {
+    private static let base = "group.com.fithub.app"
+
+    /// `nil` si la firma no le dio a la app ningún grupo compartido.
+    static let id: String? = {
+        var found = [base]
+        found += Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
+        found += provisioned()
+        let usable = Set(found).filter {
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil
+        }
+        // Mismo orden en la app y en el widget, para que los dos elijan el mismo.
+        return usable.sorted().first { $0.contains("com.fithub.app") } ?? usable.sorted().first
+    }()
+
+    static var defaults: UserDefaults? { id.flatMap { UserDefaults(suiteName: $0) } }
+
+    /// Grupos que figuran en el perfil con el que se firmó.
+    private static func provisioned() -> [String] {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url),
+              let start = data.range(of: Data("<?xml".utf8)),
+              let end = data.range(of: Data("</plist>".utf8)),
+              start.lowerBound < end.upperBound,
+              let plist = try? PropertyListSerialization.propertyList(
+                from: data.subdata(in: start.lowerBound..<end.upperBound), format: nil) as? [String: Any],
+              let entitlements = plist["Entitlements"] as? [String: Any]
+        else { return [] }
+        return entitlements["com.apple.security.application-groups"] as? [String] ?? []
+    }
+}
+
 /// Resumen del día que la app escribe y los widgets leen (vía App Group).
 struct FitSnapshot: Codable {
     var caloriesIn: Double = 0
@@ -19,7 +54,6 @@ struct FitSnapshot: Codable {
     var gymMinutesWeek: Int = 0
     var updated: Date = .now
 
-    static let appGroup = "group.com.fithub.app"
     private static let key = "fit.snapshot.v2"
 
     var progress: Double { calorieGoal > 0 ? caloriesIn / calorieGoal : 0 }
@@ -29,7 +63,7 @@ struct FitSnapshot: Codable {
     var fatProgress: Double { fatGoal > 0 ? fat / fatGoal : 0 }
 
     static func load() -> FitSnapshot {
-        guard let data = UserDefaults(suiteName: appGroup)?.data(forKey: key),
+        guard let data = AppGroup.defaults?.data(forKey: key),
               let snap = try? JSONDecoder().decode(FitSnapshot.self, from: data)
         else { return FitSnapshot() }
         // Si el dato es de otro día, reiniciamos los contadores diarios y mantenemos las metas.
@@ -48,7 +82,7 @@ struct FitSnapshot: Codable {
 
     func save() {
         guard let data = try? JSONEncoder().encode(self) else { return }
-        UserDefaults(suiteName: FitSnapshot.appGroup)?.set(data, forKey: FitSnapshot.key)
+        AppGroup.defaults?.set(data, forKey: FitSnapshot.key)
         WidgetCenter.shared.reloadAllTimelines()
     }
 

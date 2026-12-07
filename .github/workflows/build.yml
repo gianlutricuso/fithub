@@ -29,6 +29,13 @@ jobs:
         run: |
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/FitHub.app Payload/
+          # Firma "vacía" que solo declara el grupo compartido, para que Sideloadly o SideStore
+          # lo registren al firmar. Sin esto los widgets no pueden leer los datos de la app.
+          GRUPO=FitHubWidgets/FitHubWidgets.entitlements
+          codesign --force --sign - --entitlements $GRUPO Payload/FitHub.app/PlugIns/FitHubWidgets.appex
+          codesign --force --sign - --entitlements $GRUPO Payload/FitHub.app
+          codesign -d --entitlements - --xml Payload/FitHub.app | grep -q group.com.fithub.app
+          codesign -d --entitlements - --xml Payload/FitHub.app/PlugIns/FitHubWidgets.appex | grep -q group.com.fithub.app
           zip -qr FitHub.ipa Payload
 
       - uses: actions/upload-artifact@v4
