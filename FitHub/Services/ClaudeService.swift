@@ -54,9 +54,11 @@ enum ClaudeService {
     - Sumá aceites, salsas y bebidas solo si se ven o se mencionan, o si la preparación los lleva sí o sí. Si dice "sin aceite", no sumes aceite.
     - "Cada uno con..." significa que los ingredientes se multiplican por la cantidad de unidades.
     - Separá cada ingrediente en un item, con el total de gramos y calorías de todas sus unidades. Calculá cada item como gramos × calorías por gramo.
+    - En productos de paquete (galletitas, alfajores, snacks) usá el peso real de cada unidad según la marca, que suele ser chico. \
+    Ante la duda, tomá el tamaño menor y aclaralo en notes.
     Referencias por unidad cuando no haya otro dato (si se ve o se dice otra cosa, usá eso):
     tortilla tipo rapidita 30 g = 90 kcal; feta de queso de máquina 20 g = 65 kcal; feta de jamón cocido 20 g = 25 kcal; \
-    huevo 50 g = 70 kcal (sin aceite); rebanada de pan lactal 25 g = 65 kcal; cucharada de aceite 13 g = 115 kcal.
+    huevo 50 g = 70 kcal (sin aceite); rebanada de pan lactal 25 g = 65 kcal; cucharada de aceite 13 g = 115 kcal; galletita Pepitos (chips) 8,5 g = 39 kcal.
     Respondé SOLO con un objeto JSON válido (sin markdown, sin texto extra) con este esquema exacto:
     {"name": string (nombre corto del plato o comida, en español),
      "items": [{"name": string, "grams": number|null, "calories": number}],
