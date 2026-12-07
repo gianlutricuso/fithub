@@ -13,6 +13,7 @@ private struct BackupFile: Codable {
     var workouts: [BackupWorkout]
     var visits: [BackupVisit]
     var foods: [BackupFood]
+    var saved: [SavedMeal]? // opcional: los respaldos viejos no la tienen
 }
 
 private struct BackupSettings: Codable {
@@ -253,7 +254,8 @@ final class Backup: ObservableObject {
         let file = BackupFile(settings: settings,
                               workouts: workouts.sorted { $0.id.uuidString < $1.id.uuidString },
                               visits: visits.sorted { $0.id.uuidString < $1.id.uuidString },
-                              foods: foods.sorted { $0.id.uuidString < $1.id.uuidString })
+                              foods: foods.sorted { $0.id.uuidString < $1.id.uuidString },
+                              saved: SavedMeals.shared.all.sorted { $0.id.uuidString < $1.id.uuidString })
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         return try encoder.encode(file)
@@ -284,6 +286,7 @@ final class Backup: ObservableObject {
             context.insert(new)
         }
         try context.save()
+        SavedMeals.shared.merge(file.saved ?? [])
 
         if settings {
             let s = file.settings

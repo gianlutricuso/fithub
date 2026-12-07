@@ -57,6 +57,9 @@ struct AddFoodView: View {
     @State private var notes = ""
     @State private var showResult = false
     @State private var itemKcal: [Double] = []
+    @ObservedObject private var saved = SavedMeals.shared
+    @State private var keep = false
+    @State private var showAllSaved = false
     @FocusState private var typing: Bool
 
     private static let meals = ["Desayuno", "Almuerzo", "Merienda", "Cena", "Snack"]
@@ -91,6 +94,9 @@ struct AddFoodView: View {
 
             ScrollView {
                 VStack(spacing: 12) {
+                    if !showResult && !loading && image == nil && text.isEmpty && !saved.all.isEmpty {
+                        savedList
+                    }
                     photoCard
                     describeField
                     Button { analyze() } label: {
@@ -142,6 +148,69 @@ struct AddFoodView: View {
             }
         }
         .sheetStyle()
+    }
+
+    // MARK: Guardadas
+
+    private var savedList: some View {
+        let list = showAllSaved ? saved.all : Array(saved.all.prefix(3))
+        return VStack(spacing: 8) {
+            SectionLabel("Guardadas · tocá para sumar a \(meal.lowercased())")
+            VStack(spacing: 0) {
+                ForEach(list) { m in
+                    Button { add(m) } label: {
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(m.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                                Text(verbatim: "\(Int(m.calories)) kcal · P \(Int(m.protein)) · C \(Int(m.carbs)) · G \(Int(m.fat))")
+                                    .font(.system(size: 12)).foregroundStyle(Theme.sub).lineLimit(1)
+                            }
+                            Spacer(minLength: 4)
+                            Ic("plus", 20).foregroundStyle(Theme.green)
+                        }
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        Button("Cambiar antes de sumar") { edit(m) }
+                        Button("Quitar de guardadas", role: .destructive) { withAnimation { saved.remove(m) } }
+                    }
+                    if m.id != list.last?.id { Hairline() }
+                }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 4)
+            .glass(padding: 0)
+            if saved.all.count > 3 {
+                Button(showAllSaved ? "Ver menos" : "Ver todas (\(saved.all.count))") {
+                    withAnimation(.spring) { showAllSaved.toggle() }
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.sub)
+            }
+        }
+    }
+
+    @MainActor
+    private func add(_ m: SavedMeal) {
+        name = m.name
+        calories = m.calories
+        protein = m.protein
+        carbs = m.carbs
+        fat = m.fat
+        saved.markUsed(m)
+        save()
+    }
+
+    private func edit(_ m: SavedMeal) {
+        withAnimation(.spring) {
+            name = m.name
+            calories = m.calories
+            protein = m.protein
+            carbs = m.carbs
+            fat = m.fat
+            showResult = true
+        }
     }
 
     // MARK: Foto
@@ -280,6 +349,12 @@ struct AddFoodView: View {
                 .glass()
             }
 
+            Button { withAnimation(.spring) { keep.toggle() } } label: {
+                IconText(icon: keep ? "check" : "plus",
+                         text: keep ? "Se va a guardar para repetir" : "Guardar para repetir", size: 18, bold: false)
+            }
+            .buttonStyle(TintButtonStyle(color: keep ? Theme.green : Theme.text))
+
             Button { save() } label: { IconText(icon: "check", text: "Guardar comida") }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!canSave)
@@ -363,6 +438,9 @@ struct AddFoodView: View {
         )
         context.insert(entry)
         try? context.save()
+        if keep {
+            saved.keep(name: entry.name, calories: calories, protein: protein, carbs: carbs, fat: fat)
+        }
         WidgetBridge.refresh(context: context)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         Router.shared.show(Toast(icon: "check", text: "Sumaste \(Int(calories)) kcal · \(meal)"))

@@ -111,6 +111,9 @@ struct FoodView: View {
                     FoodRow(entry: e)
                         .contentShape(Rectangle())
                         .contextMenu {
+                            Button(SavedMeals.shared.contains(e.name) ? "Actualizar la guardada" : "Guardar para repetir") {
+                                keep(e)
+                            }
                             Button("Eliminar", role: .destructive) { delete(e) }
                         }
                     if e.id != list.last?.id { Hairline() }
@@ -119,6 +122,12 @@ struct FoodView: View {
             .padding(.horizontal, 14).padding(.vertical, 4)
             .glass(padding: 0)
         }
+    }
+
+    @MainActor
+    private func keep(_ e: FoodEntry) {
+        SavedMeals.shared.keep(name: e.name, calories: e.calories, protein: e.protein, carbs: e.carbs, fat: e.fat)
+        Router.shared.show(Toast(icon: "check", text: "Guardada para repetir"))
     }
 
     @MainActor
