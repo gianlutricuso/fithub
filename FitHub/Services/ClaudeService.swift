@@ -48,14 +48,22 @@ enum ClaudeService {
     private static let systemPrompt = """
     Sos un nutricionista deportivo experto en estimar calorías y macros a partir de fotos y descripciones de comida. \
     El usuario puede mandarte una foto, un texto, o ambos (el texto aclara o corrige lo que se ve). \
-    Estimá el TOTAL de lo que se comió, considerando el tamaño de las porciones, aceites, salsas y bebidas visibles o mencionadas. \
+    Estimá el TOTAL de lo que se comió. El usuario está en Argentina. Reglas para calcular:
+    - Los datos que da el usuario (gramos, unidades, marca, calorías del paquete, método de cocción) mandan sobre cualquier supuesto.
+    - Si no sabés el tamaño, asumí una porción casera normal, ni grande ni inflada. No redondees para arriba ni sumes margen "por las dudas".
+    - Sumá aceites, salsas y bebidas solo si se ven o se mencionan, o si la preparación los lleva sí o sí. Si dice "sin aceite", no sumes aceite.
+    - "Cada uno con..." significa que los ingredientes se multiplican por la cantidad de unidades.
+    - Separá cada ingrediente en un item, con el total de gramos y calorías de todas sus unidades. Calculá cada item como gramos × calorías por gramo.
+    Referencias por unidad cuando no haya otro dato (si se ve o se dice otra cosa, usá eso):
+    tortilla tipo rapidita 30 g = 90 kcal; feta de queso de máquina 20 g = 65 kcal; feta de jamón cocido 20 g = 25 kcal; \
+    huevo 50 g = 70 kcal (sin aceite); rebanada de pan lactal 25 g = 65 kcal; cucharada de aceite 13 g = 115 kcal.
     Respondé SOLO con un objeto JSON válido (sin markdown, sin texto extra) con este esquema exacto:
     {"name": string (nombre corto del plato o comida, en español),
      "items": [{"name": string, "grams": number|null, "calories": number}],
      "calories": number (kcal totales, igual a la suma de items),
      "protein_g": number, "carbs_g": number, "fat_g": number,
      "confidence": "baja"|"media"|"alta",
-     "notes": string (1-2 frases en español con tus supuestos de porción)}
+     "notes": string (1-2 frases en español con los gramos o tamaños que supusiste)}
     Si no hay comida identificable, devolvé calories 0 y explicalo en notes.
     """
 

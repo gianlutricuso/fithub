@@ -337,7 +337,9 @@ struct AddFoodView: View {
                     analysis = r
                     viaClaude = true
                     name = r.name ?? name
-                    calories = (r.calories ?? 0).rounded()
+                    // El total es la suma del detalle, para que nunca se contradigan.
+                    let sum = (r.items ?? []).reduce(0) { $0 + ($1.calories ?? 0).rounded() }
+                    calories = sum > 0 ? sum : (r.calories ?? 0).rounded()
                     protein = (r.protein_g ?? 0).rounded()
                     carbs = (r.carbs_g ?? 0).rounded()
                     fat = (r.fat_g ?? 0).rounded()
