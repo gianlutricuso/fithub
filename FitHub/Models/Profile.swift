@@ -220,6 +220,11 @@ final class Profile: ObservableObject {
         waterMl = min(max(current + ml, 0), waterGoal + 2000)
     }
 
+    func restoreWater(_ ml: Int, day: Date) {
+        waterDay = day
+        waterMl = ml
+    }
+
     // MARK: Recordatorios
 
     func minutes(for meal: Meal) -> Int { mealMinutes[meal.rawValue] ?? meal.defaultMinutes }

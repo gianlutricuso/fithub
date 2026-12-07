@@ -56,9 +56,11 @@ struct RootView: View {
                 Task {
                     await health.refreshToday()
                     WidgetBridge.refresh(context: context)
+                    Backup.shared.automatic(context: context)
                 }
             case .background:
                 WidgetBridge.refresh(context: context)
+                Backup.shared.automatic(context: context)
             default:
                 break
             }

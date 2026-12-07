@@ -1,0 +1,5 @@
+{
+  "name": "fithub-server",
+  "private": true,
+  "type": "module"
+}

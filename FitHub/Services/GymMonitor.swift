@@ -83,6 +83,15 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
         UserDefaults.standard.removeObject(forKey: "gymLon")
     }
 
+    /// Recupera la configuración guardada en la nube.
+    func restore(name: String, coordinate: CLLocationCoordinate2D?, radius: Double) {
+        gymName = name
+        self.radius = radius
+        saveName()
+        UserDefaults.standard.set(radius, forKey: "gymRadius")
+        if let coordinate { store(coordinate) }
+    }
+
     private func store(_ c: CLLocationCoordinate2D) {
         gymCoordinate = c
         UserDefaults.standard.set(c.latitude, forKey: "gymLat")

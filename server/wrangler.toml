@@ -1,0 +1,13 @@
+name = "fithub-sync"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Cuántas cuentas se pueden crear (para que nadie más llene tu espacio).
+MAX_USERS = "3"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fithub"
+# Se completa con el ID que devuelve "wrangler d1 create fithub".
+database_id = ""

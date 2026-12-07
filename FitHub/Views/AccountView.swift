@@ -22,6 +22,11 @@ struct AccountView: View {
                     ScreenHeader(kicker: "Perfil y metas", title: "Cuenta").rise(0)
                     profileCard.rise(1)
 
+                    if Backup.enabled {
+                        SectionLabel("Respaldo en la nube")
+                        CloudCard()
+                    }
+
                     SectionLabel("Tu objetivo")
                     VStack(spacing: 8) {
                         ForEach(FitGoal.allCases) { g in
