@@ -8,6 +8,7 @@ const MAX_BYTES = 10_000_000;        // tamaño máximo de un respaldo
 const KEEP_VERSIONS = 3;
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60 * 1000;
+const MAX_FEED = 4_000;             // el resumen para widgets es chico
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -124,6 +125,34 @@ async function upload(request, db, userId, url) {
   return json({ version, updated: now });
 }
 
+// El widget no puede iniciar sesión: usa un código que solo sirve para leer el resumen del día.
+async function readFeed(request, db) {
+  const code = (request.headers.get('authorization') ?? '').replace(/^Widget /, '').trim().toLowerCase();
+  const row = /^[0-9a-f]{32}$/.test(code) &&
+    await db.prepare('SELECT data FROM feeds WHERE code_hash = ?').bind(await sha256(code)).first();
+  if (!row) return fail(401, 'Código inválido.');
+  if (!row.data) return fail(404, 'Todavía no hay datos.');
+  return new Response(row.data, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+}
+
+/** Crea un código nuevo; el anterior deja de servir. */
+async function newCode(db, userId) {
+  const code = random().slice(0, 32);
+  await db.prepare(
+    'INSERT INTO feeds (user_id, code_hash, updated) VALUES (?, ?, ?) ' +
+    'ON CONFLICT(user_id) DO UPDATE SET code_hash = excluded.code_hash'
+  ).bind(userId, await sha256(code), Date.now()).run();
+  return json({ code });
+}
+
+async function writeFeed(request, db, userId) {
+  const text = await request.text();
+  if (text.length > MAX_FEED) return fail(413, 'Demasiado grande.');
+  try { JSON.parse(text); } catch { return fail(400, 'Datos inválidos.'); }
+  await db.prepare('UPDATE feeds SET data = ?, updated = ? WHERE user_id = ?').bind(text, Date.now(), userId).run();
+  return json({ ok: true });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -132,6 +161,7 @@ export default {
       if (route === 'GET /') return json({ ok: true, service: 'fithub' });
       if (route === 'POST /v1/register') return await register(request, env);
       if (route === 'POST /v1/login') return await login(request, env);
+      if (route === 'GET /v1/widget') return await readFeed(request, env.DB);
 
       // De acá en adelante hace falta haber iniciado sesión.
       const token = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
@@ -145,6 +175,8 @@ export default {
         return await download(env.DB, userId, url.pathname);
       }
       if (route === 'PUT /v1/backup') return await upload(request, env.DB, userId, url);
+      if (route === 'POST /v1/widget/code') return await newCode(env.DB, userId);
+      if (route === 'PUT /v1/widget') return await writeFeed(request, env.DB, userId);
       if (route === 'POST /v1/logout') {
         await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
         return json({ ok: true });
@@ -157,6 +189,7 @@ export default {
         if (error) return error;
         await env.DB.batch([
           env.DB.prepare('DELETE FROM backups WHERE user_id = ?').bind(userId),
+          env.DB.prepare('DELETE FROM feeds WHERE user_id = ?').bind(userId),
           env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
           env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
         ]);

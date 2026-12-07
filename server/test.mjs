@@ -100,6 +100,26 @@ for (let i = 0; i < 5; i++) {
 }
 assert.equal((await call('POST', '/v1/login', { body: { email: 'beto@test.com', key } })).status, 429);
 
+// Resumen para widgets: se escribe con la sesión y se lee solo con el código.
+const widget = (code) => worker.fetch(new Request('https://x/v1/widget', {
+  headers: code ? { authorization: `Widget ${code}` } : {},
+}), env);
+assert.equal((await widget()).status, 401);
+[status, res] = await data(await call('POST', '/v1/widget/code', { token }));
+assert.equal(status, 200);
+const first = res.code;
+assert.match(first, /^[0-9a-f]{32}$/);
+assert.equal((await widget(first)).status, 404);
+assert.equal((await call('PUT', '/v1/widget', { token, body: { steps: 10 } })).status, 200);
+assert.deepEqual(await (await widget(first.toUpperCase())).json(), { steps: 10 });
+assert.equal((await widget('0'.repeat(32))).status, 401);
+assert.equal((await call('PUT', '/v1/widget', { token, body: new Uint8Array(5000) })).status, 413);
+assert.equal((await call('PUT', '/v1/widget', { token: first, body: { steps: 1 } })).status, 401);
+[, res] = await data(await call('POST', '/v1/widget/code', { token }));
+assert.equal((await widget(first)).status, 401);
+assert.deepEqual(await (await widget(res.code)).json(), { steps: 10 });
+const second = res.code;
+
 // Cerrar sesión y borrar cuenta.
 assert.equal((await call('POST', '/v1/logout', { token: other })).status, 200);
 assert.equal((await call('GET', '/v1/backup', { token: other })).status, 401);
@@ -107,5 +127,7 @@ assert.equal((await call('DELETE', '/v1/account', { token, body: { email: 'ana@t
 assert.equal((await call('DELETE', '/v1/account', { token, body: { email: 'ana@test.com', key } })).status, 200);
 assert.equal((await call('GET', '/v1/backup', { token })).status, 401);
 assert.equal((await call('POST', '/v1/login', { body: { email: 'ana@test.com', key } })).status, 401);
+
+assert.equal((await widget(second)).status, 401);
 
 console.log('Servidor: todas las pruebas pasaron');

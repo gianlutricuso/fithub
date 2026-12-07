@@ -22,3 +22,11 @@ CREATE TABLE IF NOT EXISTS backups (
   created INTEGER NOT NULL,
   PRIMARY KEY (user_id, version, part)
 );
+
+-- Resumen del día para los widgets (se lee con un código, sin contraseña).
+CREATE TABLE IF NOT EXISTS feeds (
+  user_id   TEXT PRIMARY KEY,
+  code_hash TEXT NOT NULL UNIQUE,
+  data      TEXT NOT NULL DEFAULT '',
+  updated   INTEGER NOT NULL
+);

@@ -61,8 +61,10 @@ struct FitSnapshot: Codable {
     var carbsProgress: Double { carbsGoal > 0 ? carbs / carbsGoal : 0 }
     var fatProgress: Double { fatGoal > 0 ? fat / fatGoal : 0 }
 
-    static func load() -> FitSnapshot {
-        guard let data = SharedStore.read(),
+    static func load() -> FitSnapshot { decode(SharedStore.read()) }
+
+    static func decode(_ data: Data?) -> FitSnapshot {
+        guard let data,
               let snap = try? JSONDecoder().decode(FitSnapshot.self, from: data)
         else { return FitSnapshot() }
         // Si el dato es de otro día, reiniciamos los contadores diarios y mantenemos las metas.

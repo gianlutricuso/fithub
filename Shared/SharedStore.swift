@@ -26,14 +26,7 @@ enum SharedStore {
         if code == errSecSuccess {
             return (true, "Widgets: conectados por el llavero. Si no cambian, quitalos y agregalos de nuevo.")
         }
-        return (false, "Widgets: sin conexión (código \(code)). Mandá una captura de este mensaje.")
-    }
-
-    /// Para el widget: por qué no recibe datos.
-    static var problem: String? {
-        guard read() == nil else { return nil }
-        let code = SharedKeychain.load().status
-        return code == errSecItemNotFound ? "Abrí FitHub" : "Sin conexión (\(code))"
+        return (false, "Widgets: con esta firma (\(code)) se conectan por tu cuenta. Copiá el código en “Respaldo en la nube”.")
     }
 }
 

@@ -1,15 +1,6 @@
 import WidgetKit
 import SwiftUI
 
-// MARK: - Timeline
-
-struct FitEntry: TimelineEntry {
-    let date: Date
-    let snap: FitSnapshot
-    /// Si no es nil, el widget no está recibiendo datos de la app.
-    var problem: String? = nil
-}
-
 private extension View {
     func warning(_ text: String?) -> some View {
         overlay(alignment: .bottom) {
@@ -21,24 +12,6 @@ private extension View {
                     .background(Theme.orange, in: Capsule())
             }
         }
-    }
-}
-
-struct FitProvider: TimelineProvider {
-    func placeholder(in context: Context) -> FitEntry {
-        FitEntry(date: .now, snap: .preview)
-    }
-
-    func getSnapshot(in context: Context, completion: @escaping (FitEntry) -> Void) {
-        completion(FitEntry(date: .now, snap: context.isPreview ? .preview : .load()))
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<FitEntry>) -> Void) {
-        let entry = FitEntry(date: .now, snap: .load(), problem: SharedStore.problem)
-        // A medianoche se reinicia el día.
-        let midnight = Calendar.current.startOfDay(for: Date().addingTimeInterval(86400))
-        let next = min(Date().addingTimeInterval(30 * 60), midnight.addingTimeInterval(5))
-        completion(Timeline(entries: [entry], policy: .after(next)))
     }
 }
 
@@ -129,7 +102,7 @@ struct CalorieWidgetView: View {
 
 struct CalorieWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "CalorieWidget", provider: FitProvider()) { entry in
+        AppIntentConfiguration(kind: "CalorieWidget", intent: FitWidgetIntent.self, provider: FitProvider()) { entry in
             CalorieWidgetView(entry: entry)
                 .warning(entry.problem)
                 .foregroundStyle(.white)
@@ -177,7 +150,7 @@ struct PhotoWidgetView: View {
 
 struct PhotoWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "PhotoWidget", provider: FitProvider()) { entry in
+        StaticConfiguration(kind: "PhotoWidget", provider: PlainProvider()) { entry in
             PhotoWidgetView(entry: entry)
                 .foregroundStyle(.white)
                 .containerBackground(for: .widget) {
@@ -240,7 +213,7 @@ struct ActivityWidgetView: View {
 
 struct ActivityWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "ActivityWidget", provider: FitProvider()) { entry in
+        AppIntentConfiguration(kind: "ActivityWidget", intent: FitWidgetIntent.self, provider: FitProvider()) { entry in
             ActivityWidgetView(entry: entry)
                 .warning(entry.problem)
                 .foregroundStyle(.white)

@@ -54,8 +54,7 @@ struct BackupError: LocalizedError {
 final class Backup: ObservableObject {
     static let shared = Backup()
 
-    /// Dirección del servidor (ver la carpeta `server`). Vacía = las cuentas no se muestran.
-    static let server = "https://fithub-sync.sistema-negocio.workers.dev"
+    static let server = Server.url
 
     static var enabled: Bool { !server.isEmpty || Demo.active }
 
@@ -114,11 +113,30 @@ final class Backup: ObservableObject {
         }
     }
 
+    /// Código para que los widgets lean el resumen del día (se crea la primera vez).
+    func widgetCode(context: ModelContext) async -> String? {
+        var code = Keychain.get("widget.code")
+        if code == nil {
+            await run {
+                let reply = try await self.request("POST", "/v1/widget/code")
+                guard let new = try JSONDecoder().decode([String: String].self, from: reply)["code"] else { return }
+                Keychain.set(new, for: "widget.code")
+                code = new
+            }
+        }
+        guard code != nil else { return nil }
+        d.removeObject(forKey: "widget.sent")
+        WidgetBridge.refresh(context: context)
+        return code
+    }
+
     private func closeSession() {
         token = nil
         email = nil
         Keychain.set("", for: "backup.token")
         Keychain.set("", for: "backup.email")
+        Keychain.set("", for: "widget.code")
+        d.removeObject(forKey: "widget.sent")
         forgetSync()
     }
 

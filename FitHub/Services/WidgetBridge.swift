@@ -21,6 +21,7 @@ enum WidgetBridge {
         snap.waterMl = profile.waterToday
         snap.waterGoal = profile.waterGoal
         snap.save()
+        WidgetFeed.push(snap)
 
         let logged = Set(foods.filter { Calendar.current.isDateInToday($0.date) }.map(\.meal))
         let week = WeekStats.compute(foods: foods, workouts: workouts, visits: visits, plan: plan, steps: health.steps)

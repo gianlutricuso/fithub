@@ -355,6 +355,8 @@ struct NotificationSettingsCard: View {
                 if isOn.wrappedValue {
                     Button("Probar") { runTest(test) }
                         .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                        .fixedSize()
                         .foregroundStyle(Theme.sub)
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         .background(.white.opacity(0.08), in: Capsule())

@@ -9,6 +9,7 @@ struct CloudCard: View {
     @State private var password = ""
     @State private var deletePassword = ""
     @State private var askDelete = false
+    @State private var codeCopied = false
 
     var body: some View {
         VStack(spacing: 12) {
@@ -69,6 +70,20 @@ struct CloudCard: View {
             Task { await backup.backUpNow(context: context) }
         }
         .buttonStyle(TintButtonStyle(color: Theme.green))
+        Button(codeCopied ? "Código copiado" : "Copiar código para widgets") {
+            Task {
+                guard let code = await backup.widgetCode(context: context) else { return }
+                UIPasteboard.general.string = code
+                withAnimation { codeCopied = true }
+            }
+        }
+        .buttonStyle(TintButtonStyle())
+        if codeCopied {
+            Text("En la pantalla de inicio, mantené apretado el widget de calorías → Editar widget → Código de la app → pegalo. Con hacerlo en uno alcanza.")
+                .font(.system(size: 13)).foregroundStyle(Theme.green)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
         HStack(spacing: 10) {
             Button("Cerrar sesión") { Task { await backup.signOut() } }
                 .buttonStyle(TintButtonStyle())
