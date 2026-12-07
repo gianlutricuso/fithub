@@ -6,6 +6,22 @@ import SwiftUI
 struct FitEntry: TimelineEntry {
     let date: Date
     let snap: FitSnapshot
+    /// Si no es nil, el widget no está recibiendo datos de la app.
+    var problem: String? = nil
+}
+
+private extension View {
+    func warning(_ text: String?) -> some View {
+        overlay(alignment: .bottom) {
+            if let text {
+                Text(text)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Theme.orange, in: Capsule())
+            }
+        }
+    }
 }
 
 struct FitProvider: TimelineProvider {
@@ -18,7 +34,7 @@ struct FitProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<FitEntry>) -> Void) {
-        let entry = FitEntry(date: .now, snap: .load())
+        let entry = FitEntry(date: .now, snap: .load(), problem: SharedStore.problem)
         // A medianoche se reinicia el día.
         let midnight = Calendar.current.startOfDay(for: Date().addingTimeInterval(86400))
         let next = min(Date().addingTimeInterval(30 * 60), midnight.addingTimeInterval(5))
@@ -115,6 +131,7 @@ struct CalorieWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "CalorieWidget", provider: FitProvider()) { entry in
             CalorieWidgetView(entry: entry)
+                .warning(entry.problem)
                 .foregroundStyle(.white)
                 .containerBackground(for: .widget) { WidgetBackdrop() }
                 .widgetURL(URL(string: "fithub://today"))
@@ -225,6 +242,7 @@ struct ActivityWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "ActivityWidget", provider: FitProvider()) { entry in
             ActivityWidgetView(entry: entry)
+                .warning(entry.problem)
                 .foregroundStyle(.white)
                 .containerBackground(for: .widget) { WidgetBackdrop(tint: Theme.blue) }
                 .widgetURL(URL(string: "fithub://today"))

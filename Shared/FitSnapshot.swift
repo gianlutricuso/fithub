@@ -54,7 +54,6 @@ struct FitSnapshot: Codable {
     var gymMinutesWeek: Int = 0
     var updated: Date = .now
 
-    private static let key = "fit.snapshot.v2"
 
     var progress: Double { calorieGoal > 0 ? caloriesIn / calorieGoal : 0 }
     var remaining: Double { calorieGoal - caloriesIn }
@@ -63,7 +62,7 @@ struct FitSnapshot: Codable {
     var fatProgress: Double { fatGoal > 0 ? fat / fatGoal : 0 }
 
     static func load() -> FitSnapshot {
-        guard let data = AppGroup.defaults?.data(forKey: key),
+        guard let data = SharedStore.read(),
               let snap = try? JSONDecoder().decode(FitSnapshot.self, from: data)
         else { return FitSnapshot() }
         // Si el dato es de otro día, reiniciamos los contadores diarios y mantenemos las metas.
@@ -82,7 +81,7 @@ struct FitSnapshot: Codable {
 
     func save() {
         guard let data = try? JSONEncoder().encode(self) else { return }
-        AppGroup.defaults?.set(data, forKey: FitSnapshot.key)
+        SharedStore.write(data)
         WidgetCenter.shared.reloadAllTimelines()
     }
 
