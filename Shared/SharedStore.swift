@@ -26,7 +26,7 @@ enum SharedStore {
         if code == errSecSuccess {
             return (true, "Widgets: conectados por el llavero. Si no cambian, quitalos y agregalos de nuevo.")
         }
-        return (false, "Widgets: con esta firma (\(code)) se conectan por tu cuenta. Copiá el código en “Respaldo en la nube”.")
+        return (false, "Widgets: con esta firma (\(code)) se vinculan con tu cuenta, en “Respaldo en la nube”.")
     }
 }
 

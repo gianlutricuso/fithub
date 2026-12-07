@@ -102,9 +102,11 @@ struct CalorieWidgetView: View {
 
 struct CalorieWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "CalorieWidget", intent: FitWidgetIntent.self, provider: FitProvider()) { entry in
-            CalorieWidgetView(entry: entry)
-                .warning(entry.problem)
+        StaticConfiguration(kind: "CalorieWidget", provider: FitProvider()) { entry in
+            Group {
+                if let code = entry.pairing { PairingView(code: code) }
+                else { CalorieWidgetView(entry: entry).warning(entry.problem) }
+            }
                 .foregroundStyle(.white)
                 .containerBackground(for: .widget) { WidgetBackdrop() }
                 .widgetURL(URL(string: "fithub://today"))
@@ -213,9 +215,11 @@ struct ActivityWidgetView: View {
 
 struct ActivityWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ActivityWidget", intent: FitWidgetIntent.self, provider: FitProvider()) { entry in
-            ActivityWidgetView(entry: entry)
-                .warning(entry.problem)
+        StaticConfiguration(kind: "ActivityWidget", provider: FitProvider()) { entry in
+            Group {
+                if let code = entry.pairing { PairingView(code: code) }
+                else { ActivityWidgetView(entry: entry).warning(entry.problem) }
+            }
                 .foregroundStyle(.white)
                 .containerBackground(for: .widget) { WidgetBackdrop(tint: Theme.blue) }
                 .widgetURL(URL(string: "fithub://today"))

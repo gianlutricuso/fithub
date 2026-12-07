@@ -8,6 +8,7 @@ const MAX_BYTES = 10_000_000;        // tamaño máximo de un respaldo
 const KEEP_VERSIONS = 3;
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60 * 1000;
+const WIDGET_CODE = /^[A-Z0-9]{10}$/;
 const MAX_FEED = 4_000;             // el resumen para widgets es chico
 
 const json = (body, status = 200) =>
@@ -127,22 +128,28 @@ async function upload(request, db, userId, url) {
 
 // El widget no puede iniciar sesión: usa un código que solo sirve para leer el resumen del día.
 async function readFeed(request, db) {
-  const code = (request.headers.get('authorization') ?? '').replace(/^Widget /, '').trim().toLowerCase();
-  const row = /^[0-9a-f]{32}$/.test(code) &&
+  const code = (request.headers.get('authorization') ?? '').replace(/^Widget /, '').trim().toUpperCase();
+  const row = WIDGET_CODE.test(code) &&
     await db.prepare('SELECT data FROM feeds WHERE code_hash = ?').bind(await sha256(code)).first();
   if (!row) return fail(401, 'Código inválido.');
   if (!row.data) return fail(404, 'Todavía no hay datos.');
   return new Response(row.data, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 }
 
-/** Crea un código nuevo; el anterior deja de servir. */
-async function newCode(db, userId) {
-  const code = random().slice(0, 32);
-  await db.prepare(
-    'INSERT INTO feeds (user_id, code_hash, updated) VALUES (?, ?, ?) ' +
-    'ON CONFLICT(user_id) DO UPDATE SET code_hash = excluded.code_hash'
-  ).bind(userId, await sha256(code), Date.now()).run();
-  return json({ code });
+/** Vincula el código que muestra el widget; el anterior deja de servir. */
+async function linkWidget(request, db, userId) {
+  const body = await request.json().catch(() => null);
+  const code = String(body?.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!WIDGET_CODE.test(code)) return fail(400, 'El código tiene 10 letras y números.');
+  try {
+    await db.prepare(
+      'INSERT INTO feeds (user_id, code_hash, updated) VALUES (?, ?, ?) ' +
+      'ON CONFLICT(user_id) DO UPDATE SET code_hash = excluded.code_hash'
+    ).bind(userId, await sha256(code), Date.now()).run();
+  } catch {
+    return fail(409, 'Ese código no se puede usar.');
+  }
+  return json({ ok: true });
 }
 
 async function writeFeed(request, db, userId) {
@@ -175,7 +182,7 @@ export default {
         return await download(env.DB, userId, url.pathname);
       }
       if (route === 'PUT /v1/backup') return await upload(request, env.DB, userId, url);
-      if (route === 'POST /v1/widget/code') return await newCode(env.DB, userId);
+      if (route === 'POST /v1/widget/link') return await linkWidget(request, env.DB, userId);
       if (route === 'PUT /v1/widget') return await writeFeed(request, env.DB, userId);
       if (route === 'POST /v1/logout') {
         await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();

@@ -113,21 +113,23 @@ final class Backup: ObservableObject {
         }
     }
 
-    /// Código para que los widgets lean el resumen del día (se crea la primera vez).
-    func widgetCode(context: ModelContext) async -> String? {
-        var code = Keychain.get("widget.code")
-        if code == nil {
-            await run {
-                let reply = try await self.request("POST", "/v1/widget/code")
-                guard let new = try JSONDecoder().decode([String: String].self, from: reply)["code"] else { return }
-                Keychain.set(new, for: "widget.code")
-                code = new
-            }
+    /// Vincula el código que muestra el widget para que pueda leer el resumen del día.
+    func linkWidget(_ typed: String, context: ModelContext) async -> Bool {
+        let code = typed.uppercased().filter { $0.isLetter || $0.isNumber }
+        guard code.count == 10 else {
+            message = "El código del widget tiene 10 letras y números."
+            return false
         }
-        guard code != nil else { return nil }
+        var linked = false
+        await run {
+            _ = try await self.request("POST", "/v1/widget/link", body: JSONEncoder().encode(["code": code]))
+            linked = true
+        }
+        guard linked else { return false }
+        Keychain.set(code, for: "widget.code")
         d.removeObject(forKey: "widget.sent")
         WidgetBridge.refresh(context: context)
-        return code
+        return true
     }
 
     private func closeSession() {
