@@ -21,6 +21,8 @@ enum ClaudeError: LocalizedError {
     case noKey
     case badResponse
     case parse
+    case truncated
+    case refused
     case api(Int, String)
 
     var errorDescription: String? {
@@ -28,6 +30,8 @@ enum ClaudeError: LocalizedError {
         case .noKey: return "Falta la API key de Claude. Cargala en la pestaña Cuenta."
         case .badResponse: return "Respuesta inesperada del servidor."
         case .parse: return "No pude interpretar la respuesta de Claude. Probá de nuevo o agregá más detalle."
+        case .truncated: return "La respuesta de Claude quedó cortada. Probá de nuevo."
+        case .refused: return "Claude no quiso responder este pedido. Probá describirlo de otra forma."
         case .api(let code, let msg): return "Error de la API (\(code)): \(msg)"
         }
     }
@@ -73,12 +77,36 @@ enum ClaudeService {
 
         let body: [String: Any] = [
             "model": model,
-            "max_tokens": 1024,
+            "max_tokens": maxTokens,
             "system": systemPrompt,
+            // El formato obliga a que la respuesta sea JSON con estos campos.
+            "output_config": ["effort": "medium", "format": ["type": "json_schema", "schema": foodSchema]],
             "messages": [["role": "user", "content": content]]
         ]
         let reply = try await send(body: body, key: key)
-        return try parse(reply)
+        return try decodeJSON(FoodAnalysis.self, from: reply)
+    }
+
+    /// Tope de la respuesta. Incluye lo que el modelo "piensa" antes de escribir,
+    /// así que un tope chico la deja cortada o vacía.
+    private static let maxTokens = 16000
+
+    private static var foodSchema: [String: Any] {
+        func object(_ properties: [String: Any]) -> [String: Any] {
+            ["type": "object", "properties": properties,
+             "required": Array(properties.keys), "additionalProperties": false]
+        }
+        let text: [String: Any] = ["type": "string"]
+        let number: [String: Any] = ["type": "number"]
+        let grams: [String: Any] = ["anyOf": [number, ["type": "null"]]]
+        let item = object(["name": text, "grams": grams, "calories": number])
+        return object([
+            "name": text,
+            "items": ["type": "array", "items": item],
+            "calories": number, "protein_g": number, "carbs_g": number, "fat_g": number,
+            "confidence": ["type": "string", "enum": ["baja", "media", "alta"]],
+            "notes": text
+        ])
     }
 
     /// Prueba rápida de conexión para la pantalla de Ajustes.
@@ -92,10 +120,11 @@ enum ClaudeService {
     }
 
     /// Pedido de texto simple (lo usa el Coach IA). Devuelve el texto de la respuesta.
-    static func complete(system: String, user: String, model: String, maxTokens: Int = 1500) async throws -> String {
+    static func complete(system: String, user: String, model: String) async throws -> String {
         guard let key = Keychain.get(keyName), !key.isEmpty else { throw ClaudeError.noKey }
         let body: [String: Any] = [
             "model": model, "max_tokens": maxTokens, "system": system,
+            "output_config": ["effort": "medium"],
             "messages": [["role": "user", "content": user]]
         ]
         return try await send(body: body, key: key)
@@ -132,14 +161,10 @@ enum ClaudeService {
             throw ClaudeError.api(http.statusCode, msg)
         }
         guard let blocks = json?["content"] as? [[String: Any]] else { throw ClaudeError.badResponse }
+        let stop = json?["stop_reason"] as? String
+        if stop == "refusal" { throw ClaudeError.refused }
+        // La prueba de conexión usa un tope mínimo: que se corte no es un error.
+        if stop == "max_tokens", (body["max_tokens"] as? Int) == maxTokens { throw ClaudeError.truncated }
         return blocks.compactMap { $0["text"] as? String }.joined()
-    }
-
-    private static func parse(_ text: String) throws -> FoodAnalysis {
-        guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start < end,
-              let data = String(text[start...end]).data(using: .utf8),
-              let result = try? JSONDecoder().decode(FoodAnalysis.self, from: data)
-        else { throw ClaudeError.parse }
-        return result
     }
 }
