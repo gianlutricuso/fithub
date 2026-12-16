@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import CoreMotion
 
 /// Graba caminatas, carreras y recorridos en bici con GPS (también en segundo plano).
 final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelegate {
@@ -17,6 +18,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     @Published private(set) var distance: Double = 0
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var elevationGain: Double = 0
+    /// El iPhone detectó que vas en auto o colectivo: no se suma nada hasta que bajes.
+    @Published private(set) var inVehicle = false
     @Published private(set) var authStatus: CLAuthorizationStatus = .notDetermined
 
     private let manager = CLLocationManager()
@@ -26,6 +29,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     private var timer: Timer?
     private var lastValid: CLLocation?
     private var lastAltitude: Double?
+    private let motion = CMMotionActivityManager()
+    private var rejected = 0
 
     override init() {
         super.init()
@@ -65,6 +70,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         self.kind = kind
         locations = []; distance = 0; elapsed = 0; elevationGain = 0
         accumulated = 0; lastValid = nil; lastAltitude = nil
+        inVehicle = false; rejected = 0
         startDate = Date(); segmentStart = startDate
 
         manager.desiredAccuracy = kCLLocationAccuracyBest
@@ -78,6 +84,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
         state = .running
         startTimer()
+        watchVehicle()
     }
 
     func pause() {
@@ -93,6 +100,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         guard state == .paused else { return }
         segmentStart = Date()
         lastValid = nil // evita sumar el salto de distancia durante la pausa
+        inVehicle = false
+        watchVehicle()
         manager.startUpdatingLocation()
         state = .running
     }
@@ -106,6 +115,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         manager.allowsBackgroundLocationUpdates = false
         manager.showsBackgroundLocationIndicator = false
         timer?.invalidate(); timer = nil
+        motion.stopActivityUpdates()
+        inVehicle = false
 
         let locs = locations, dist = distance, gain = elevationGain, k = kind, start = startDate
         state = .idle; segmentStart = nil
@@ -125,7 +136,28 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         timer?.invalidate(); timer = nil
+        motion.stopActivityUpdates()
+        inVehicle = false
         state = .idle; segmentStart = nil
+    }
+
+    // MARK: Vehículo
+
+    private func watchVehicle() {
+        guard CMMotionActivityManager.isActivityAvailable() else { return }
+        motion.startActivityUpdates(to: .main) { [weak self] activity in
+            guard let self, let a = activity, self.state == .running, a.confidence != .low else { return }
+            if a.automotive, !self.inVehicle {
+                self.inVehicle = true
+                if let s = self.segmentStart { self.accumulated += Date().timeIntervalSince(s) }
+                self.segmentStart = nil
+                self.tick()
+            } else if !a.automotive, a.walking || a.running || a.cycling, self.inVehicle {
+                self.inVehicle = false
+                self.segmentStart = Date()
+                self.lastValid = nil
+            }
+        }
     }
 
     // MARK: Tiempo
@@ -148,7 +180,9 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations new: [CLLocation]) {
-        guard state == .running else { return }
+        guard state == .running, !inVehicle else { return }
+        // Más rápido que esto no es a pie ni en bici.
+        let maxSpeed: Double = kind == .bike ? 16 : 7
         for loc in new {
             guard loc.horizontalAccuracy > 0, loc.horizontalAccuracy <= 30,
                   loc.timestamp >= startDate else { continue }
@@ -157,7 +191,12 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
                 let d = loc.distance(from: last)
                 let dt = loc.timestamp.timeIntervalSince(last.timestamp)
                 if d < 3 { continue }                        // ruido GPS
-                if dt > 0, d / dt > 25 { continue }          // salto imposible (>90 km/h)
+                if dt > 0, d / dt > maxSpeed {               // salto del GPS o vehículo
+                    rejected += 1
+                    if rejected >= 3 { lastValid = loc; rejected = 0 } // sigue desde acá sin sumar
+                    continue
+                }
+                rejected = 0
                 distance += d
             }
             lastValid = loc

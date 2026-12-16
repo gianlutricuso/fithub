@@ -149,6 +149,13 @@ struct TrackView: View {
                              kickerColor: t.state == .running ? Theme.green : Theme.orange,
                              live: t.state == .running)
 
+                if t.inVehicle {
+                    Text("Vas en vehículo: no estoy sumando. Sigo solo cuando bajes.")
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.orange)
+                        .multilineTextAlignment(.center)
+                        .glass()
+                }
+
                 Map(position: $liveCamera) {
                     UserAnnotation()
                     ForEach(liveSegments) { s in

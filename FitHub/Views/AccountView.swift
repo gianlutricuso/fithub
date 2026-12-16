@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct AccountView: View {
+    @AppStorage(ActivityDetector.enabledKey) private var autoDetect = true
     @Environment(\.modelContext) private var context
     @ObservedObject private var p = Profile.shared
     @ObservedObject private var health = HealthService.shared
@@ -63,6 +64,13 @@ struct AccountView: View {
 
                     SectionLabel("Inteligencia artificial")
                     aiCard
+
+                    SectionLabel("Detección automática")
+                    SettingRow(icon: "walk", color: Theme.green, chip: true, title: "Caminatas y salidas",
+                               detail: "Sin contar auto ni colectivo") {
+                        Toggle("", isOn: $autoDetect).labelsHidden().tint(Theme.green)
+                    }
+                    .glass()
 
                     SectionLabel("Permisos")
                     VStack(spacing: 10) {

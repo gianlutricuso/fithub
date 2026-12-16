@@ -43,6 +43,7 @@ struct RootView: View {
         .task {
             if Demo.active { return }
             await health.requestAuthorization()
+            await detect()
             if profile.remindMeals || profile.remindWater || profile.remindCoach {
                 _ = await Reminders.requestPermission()
             }
@@ -55,6 +56,7 @@ struct RootView: View {
                 GymMonitor.shared.refreshOpenVisit()
                 Task {
                     await health.refreshToday()
+                    await detect()
                     WidgetBridge.refresh(context: context)
                     Backup.shared.automatic(context: context)
                 }
@@ -67,6 +69,14 @@ struct RootView: View {
         }
         .onChange(of: profile.waterMl) { _, _ in
             if !Demo.active { WidgetBridge.refresh(context: context) }
+        }
+    }
+
+    @MainActor
+    private func detect() async {
+        let added = await ActivityDetector.scan(context: context)
+        if added > 0 {
+            router.show(Toast(icon: "walk", text: added == 1 ? "Sumé 1 actividad detectada" : "Sumé \(added) actividades detectadas"))
         }
     }
 }
