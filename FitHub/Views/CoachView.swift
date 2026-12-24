@@ -13,6 +13,7 @@ struct CoachView: View {
     @State private var aiReport: CoachReport? = Coach.cached()
     @State private var loading = false
     @State private var errorText: String?
+    @State private var showChat = false
 
     private var week: WeekStats {
         WeekStats.compute(foods: foods, workouts: workouts, visits: visits, plan: p.plan,
@@ -38,6 +39,8 @@ struct CoachView: View {
         }
         .foregroundStyle(Theme.text)
         .sheetStyle()
+        .sheet(isPresented: $showChat) { ChatView() }
+        .onAppear { if Demo.open == "chat" { showChat = true } }
     }
 
     private var skeleton: some View {
@@ -128,6 +131,8 @@ struct CoachView: View {
                     IconText(icon: "sparkle", text: aiReport == nil ? "Analizar con Claude" : "Actualizar análisis")
                 }
                 .buttonStyle(AIButtonStyle())
+                Button { showChat = true } label: { Text("Preguntale al Coach") }
+                    .buttonStyle(TintButtonStyle(color: Theme.pink))
             } else {
                 Text("Cargá tu API key en Cuenta para que Claude analice tu semana en detalle.")
                     .font(.system(size: 12)).foregroundStyle(Theme.sub).multilineTextAlignment(.center)

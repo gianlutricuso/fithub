@@ -14,6 +14,21 @@ private struct BackupFile: Codable {
     var visits: [BackupVisit]
     var foods: [BackupFood]
     var saved: [SavedMeal]? // opcional: los respaldos viejos no la tienen
+    var routines: [BackupRoutine]?
+    var sessions: [BackupSession]?
+    var weights: [BackupWeight]?
+}
+
+private struct BackupRoutine: Codable {
+    var id: UUID, name: String, created: Date, exercises: Data
+}
+
+private struct BackupSession: Codable {
+    var id: UUID, name: String, start: Date, end: Date, exercises: Data
+}
+
+private struct BackupWeight: Codable {
+    var id: UUID, date: Date, kg: Double
 }
 
 private struct BackupSettings: Codable {
@@ -25,12 +40,14 @@ private struct BackupSettings: Codable {
     var remindMeals: Bool, mealMinutes: [String: Int], onlyIfMissing: Bool
     var remindWater: Bool, waterEvery: Int, remindCoach: Bool, remindGym: Bool
     var gymName: String, gymLat: Double?, gymLon: Double?, gymRadius: Double
+    var gymGoal: Int?, kmGoal: Int?
 }
 
 private struct BackupWorkout: Codable {
     var id: UUID, kind: String, start: Date, end: Date
     var meters: Double, seconds: Double, calories: Double, elevation: Double
     var route: Data
+    var edited: Bool?
 }
 
 private struct BackupVisit: Codable {
@@ -234,13 +251,13 @@ final class Backup: ObservableObject {
             remindMeals: p.remindMeals, mealMinutes: p.mealMinutes, onlyIfMissing: p.onlyIfMissing,
             remindWater: p.remindWater, waterEvery: p.waterEvery, remindCoach: p.remindCoach, remindGym: p.remindGym,
             gymName: gym.gymName, gymLat: gym.gymCoordinate?.latitude, gymLon: gym.gymCoordinate?.longitude,
-            gymRadius: gym.radius)
+            gymRadius: gym.radius, gymGoal: p.gymGoal, kmGoal: p.kmGoal)
 
         // Si la base de datos falla, no subimos nada (mejor que subir un respaldo vacío).
         let workouts = try context.fetch(FetchDescriptor<Workout>()).map {
             BackupWorkout(id: $0.id, kind: $0.kindRaw, start: $0.startDate, end: $0.endDate,
                           meters: $0.distanceMeters, seconds: $0.movingSeconds, calories: $0.calories,
-                          elevation: $0.elevationGain, route: $0.routeData)
+                          elevation: $0.elevationGain, route: $0.routeData, edited: $0.edited ? true : nil)
         }
         let visits = try context.fetch(FetchDescriptor<GymVisit>()).compactMap { v -> BackupVisit? in
             guard let out = v.departure else { return nil } // la visita en curso se sube al terminar
@@ -251,11 +268,25 @@ final class Backup: ObservableObject {
                        protein: $0.protein, carbs: $0.carbs, fat: $0.fat, notes: $0.notes, viaClaude: $0.viaClaude)
         }
 
+        let routines = try context.fetch(FetchDescriptor<Routine>()).map {
+            BackupRoutine(id: $0.id, name: $0.name, created: $0.created, exercises: $0.exercisesData)
+        }
+        let sessions = try context.fetch(FetchDescriptor<GymSession>()).compactMap { s -> BackupSession? in
+            guard let end = s.end else { return nil }
+            return BackupSession(id: s.id, name: s.name, start: s.start, end: end, exercises: s.exercisesData)
+        }
+        let weights = try context.fetch(FetchDescriptor<WeightEntry>()).map {
+            BackupWeight(id: $0.id, date: $0.date, kg: $0.kg)
+        }
+
         let file = BackupFile(settings: settings,
                               workouts: workouts.sorted { $0.id.uuidString < $1.id.uuidString },
                               visits: visits.sorted { $0.id.uuidString < $1.id.uuidString },
                               foods: foods.sorted { $0.id.uuidString < $1.id.uuidString },
-                              saved: SavedMeals.shared.all.sorted { $0.id.uuidString < $1.id.uuidString })
+                              saved: SavedMeals.shared.all.sorted { $0.id.uuidString < $1.id.uuidString },
+                              routines: routines.sorted { $0.id.uuidString < $1.id.uuidString },
+                              sessions: sessions.sorted { $0.id.uuidString < $1.id.uuidString },
+                              weights: weights.sorted { $0.id.uuidString < $1.id.uuidString })
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         return try encoder.encode(file)
@@ -270,6 +301,7 @@ final class Backup: ObservableObject {
                               elevationGain: w.elevation, route: [])
             new.id = w.id
             new.routeData = w.route
+            new.edited = w.edited ?? false
             context.insert(new)
         }
         let haveVisits = Set(try context.fetch(FetchDescriptor<GymVisit>()).map(\.id))
@@ -283,6 +315,26 @@ final class Backup: ObservableObject {
             let new = FoodEntry(date: f.date, name: f.name, meal: f.meal, calories: f.calories, protein: f.protein,
                                 carbs: f.carbs, fat: f.fat, notes: f.notes, viaClaude: f.viaClaude, imageData: nil)
             new.id = f.id
+            context.insert(new)
+        }
+        let haveRoutines = Set(try context.fetch(FetchDescriptor<Routine>()).map(\.id))
+        for r in file.routines ?? [] where !haveRoutines.contains(r.id) {
+            let new = Routine(name: r.name, exercises: [], created: r.created)
+            new.id = r.id
+            new.exercisesData = r.exercises
+            context.insert(new)
+        }
+        let haveSessions = Set(try context.fetch(FetchDescriptor<GymSession>()).map(\.id))
+        for s in file.sessions ?? [] where !haveSessions.contains(s.id) {
+            let new = GymSession(name: s.name, start: s.start, end: s.end, exercises: [])
+            new.id = s.id
+            new.exercisesData = s.exercises
+            context.insert(new)
+        }
+        let haveWeights = Set(try context.fetch(FetchDescriptor<WeightEntry>()).map(\.id))
+        for w in file.weights ?? [] where !haveWeights.contains(w.id) {
+            let new = WeightEntry(date: w.date, kg: w.kg)
+            new.id = w.id
             context.insert(new)
         }
         try context.save()
@@ -300,6 +352,7 @@ final class Backup: ObservableObject {
             p.remindMeals = s.remindMeals; p.mealMinutes = s.mealMinutes; p.onlyIfMissing = s.onlyIfMissing
             p.remindWater = s.remindWater; p.waterEvery = s.waterEvery
             p.remindCoach = s.remindCoach; p.remindGym = s.remindGym
+            p.gymGoal = s.gymGoal ?? p.gymGoal; p.kmGoal = s.kmGoal ?? p.kmGoal
             p.restoreWater(s.waterMl, day: s.waterDay)
             var coordinate: CLLocationCoordinate2D?
             if let lat = s.gymLat, let lon = s.gymLon { coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lon) }

@@ -11,6 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Probar la lógica
+        run: |
+          swiftc FitHub/Models/FitLogic.swift Tests/main.swift -o /tmp/pruebas
+          /tmp/pruebas
+
       - name: Instalar XcodeGen
         run: brew install xcodegen
 

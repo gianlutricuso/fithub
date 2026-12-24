@@ -6,6 +6,7 @@ struct GymView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \GymVisit.arrival, order: .reverse) private var visits: [GymVisit]
     @ObservedObject private var gym = GymMonitor.shared
+    @ObservedObject private var router = Router.shared
     @State private var showManual = false
     @State private var showConfig = false
     @State private var editing: GymVisit?
@@ -31,6 +32,8 @@ struct GymView: View {
                     statusCard.rise(1)
                     gymCard.rise(2)
 
+                    StrengthSection().rise(3)
+
                     SectionLabel("Esta semana")
                     HStack(spacing: 0) {
                         weekCell("\(weekVisits.count)", "visitas")
@@ -49,6 +52,11 @@ struct GymView: View {
             .screen()
             .sheet(isPresented: $showManual) { ManualVisitView() }
             .sheet(item: $editing) { VisitEditView(visit: $0) }
+            .onChange(of: router.editVisit, initial: true) { _, id in
+                guard let id else { return }
+                router.editVisit = nil
+                editing = visits.first { $0.id == id }
+            }
         }
     }
 
@@ -234,7 +242,7 @@ struct GymView: View {
                     Button("Eliminar", role: .destructive) {
                         context.delete(v)
                         try? context.save()
-                        gym.refreshOpenVisit()
+                        gym.visitChanged()
                         WidgetBridge.refresh(context: context)
                     }
                 }
@@ -304,7 +312,7 @@ struct VisitEditView: View {
 
     private func finish() {
         try? context.save()
-        GymMonitor.shared.refreshOpenVisit()
+        GymMonitor.shared.visitChanged()
         WidgetBridge.refresh(context: context)
         dismiss()
     }

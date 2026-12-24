@@ -21,13 +21,17 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var wantsOneShot = false
     /// Visitas más cortas que esto (ej. pasaste por la puerta en auto) se descartan.
     private let minVisitMinutes = 10.0
-    /// Una visita abierta más de esto casi seguro perdió la salida: se cierra sola y queda marcada para revisar.
-    private let maxVisitHours = 5.0
     /// Última vez que se confirmó que estabas dentro del radio; sirve para estimar la salida si iOS no avisó.
     private let lastInsideKey = "gym.lastInside"
     private var lastInside: Date? {
         get { UserDefaults.standard.object(forKey: lastInsideKey) as? Date }
         set { UserDefaults.standard.set(newValue, forKey: lastInsideKey) }
+    }
+    /// Cuándo terminaste a mano (o se cerró sola) una visita, quizás todavía adentro del perímetro.
+    private let closedAtKey = "gym.closedAt"
+    private var closedAt: Date? {
+        get { UserDefaults.standard.object(forKey: closedAtKey) as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: closedAtKey) }
     }
     var modelContainer: ModelContainer? { container }
 
@@ -73,8 +77,9 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
     @MainActor
     private func closeStaleVisit() {
         guard let start = openVisitStart,
-              Date().timeIntervalSince(start) > maxVisitHours * 3600 else { return }
-        checkOut(automatic: true, stale: true)
+              Date().timeIntervalSince(start) > VisitLogic.maxHours * 3600 else { return }
+        checkOut(automatic: true)
+        closedAt = .now   // si seguís adentro, no empieza otra visita sola
     }
 
     /// Pide permiso "Siempre" (primero "Al usar la app", luego iOS permite el upgrade) y notificaciones.
@@ -154,12 +159,23 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
         openVisitStart = all.first(where: { $0.departure == nil })?.arrival
     }
 
+    /// Editaste o borraste una visita: si dejó de estar en curso, no se vuelve a abrir sola.
     @MainActor
-    func checkIn(automatic: Bool) {
+    func visitChanged() {
+        let wasOpen = openVisitStart != nil
+        refreshOpenVisit()
+        if wasOpen && openVisitStart == nil { closedAt = .now }
+    }
+
+    /// `entry`: iOS avisó una entrada (y no solo que ya estabas adentro).
+    @MainActor
+    func checkIn(automatic: Bool, entry: Bool = false) {
         guard let ctx = container?.mainContext else { return }
+        if automatic && !VisitLogic.canCheckIn(closedAt: closedAt, now: .now, entry: entry) { return }
         let all = (try? ctx.fetch(FetchDescriptor<GymVisit>())) ?? []
         guard !all.contains(where: { $0.departure == nil }) else { return }
         ctx.insert(GymVisit(arrival: .now, automatic: automatic))
+        closedAt = nil
         try? ctx.save()
         lastInside = .now
         openVisitStart = .now
@@ -168,7 +184,7 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     @MainActor
-    func checkOut(automatic: Bool, stale: Bool = false) {
+    func checkOut(automatic: Bool, exitEvent: Bool = false) {
         guard let ctx = container?.mainContext else { return }
         let all = (try? ctx.fetch(FetchDescriptor<GymVisit>())) ?? []
         guard let visit = all.first(where: { $0.departure == nil }) else { return }
@@ -177,12 +193,9 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
         var review = false
         // Si la salida se detecta tarde (iOS no avisó a tiempo), no cuentes las horas que pasaron afuera.
         if automatic {
-            let seen = max(lastInside ?? visit.arrival, visit.arrival)
-            if stale || now.timeIntervalSince(seen) > 20 * 60 {
-                review = true
-                end = seen.timeIntervalSince(visit.arrival) >= 30 * 60
-                    ? seen : min(now, visit.arrival.addingTimeInterval(90 * 60))
-            }
+            (end, review) = VisitLogic.close(arrival: visit.arrival, now: now, lastInside: lastInside, exitEvent: exitEvent)
+        } else {
+            closedAt = now
         }
         visit.departure = end
         visit.needsReview = review
@@ -191,22 +204,35 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
             ctx.delete(visit)   // falso positivo (pasaste cerca)
         } else if review {
             notify(title: "Revisá tu visita al gimnasio",
-                   body: "No detecté tu salida; la cerré en \(Fmt.clock(end)). Tocala para corregir la hora.")
+                   body: "No detecté bien tu salida; la cerré a las \(Fmt.clock(end)). ¿Está bien?", visit: visit.id)
         } else if automatic {
-            notify(title: "Entrenamiento terminado", body: "Estuviste \(Fmt.minutes(mins)) en el gimnasio.")
+            notify(title: "Entrenamiento terminado", body: "Estuviste \(Fmt.minutes(mins)) en el gimnasio. ¿Está bien?", visit: visit.id)
         }
         try? ctx.save()
         openVisitStart = nil
         WidgetBridge.refresh(context: ctx)
     }
 
-    private func notify(title: String, body: String) {
+    /// "Está bien" en la notificación.
+    @MainActor
+    func confirm(_ id: UUID) {
+        guard let ctx = container?.mainContext else { return }
+        let all = (try? ctx.fetch(FetchDescriptor<GymVisit>())) ?? []
+        all.first(where: { $0.id == id })?.needsReview = false
+        try? ctx.save()
+    }
+
+    private func notify(title: String, body: String, visit: UUID? = nil) {
         guard (UserDefaults.standard.object(forKey: "n.gym") as? Bool) ?? true else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.sound = .default
         content.userInfo = ["action": "gym"]
+        if let visit {
+            content.userInfo["visit"] = visit.uuidString
+            content.categoryIdentifier = "GYM_END"
+        }
         UNUserNotificationCenter.current()
             .add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }
@@ -238,7 +264,10 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
         let margin = max(loc.horizontalAccuracy, 30)
         Task { @MainActor in
             if dist <= r { self.lastInside = loc.timestamp }
-            else if dist > r + margin, self.openVisitStart != nil { self.checkOut(automatic: true) }
+            else if dist > r + margin {
+                self.closedAt = nil
+                if self.openVisitStart != nil { self.checkOut(automatic: true) }
+            }
         }
     }
 
@@ -248,14 +277,14 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
         guard region.identifier == regionID else { return }
-        Task { @MainActor in self.checkIn(automatic: true); self.lastInside = .now }
+        Task { @MainActor in self.checkIn(automatic: true, entry: true); self.lastInside = .now }
     }
 
     func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
         guard region.identifier == regionID else { return }
         Task { @MainActor in
-            self.lastInside = .now   // iOS avisa la salida al momento: hasta ahora estabas adentro
-            self.checkOut(automatic: true)
+            self.closedAt = nil
+            self.checkOut(automatic: true, exitEvent: true)
         }
     }
 
@@ -270,7 +299,10 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard region.identifier == regionID else { return }
         Task { @MainActor in
             if state == .inside { self.checkIn(automatic: true); self.lastInside = .now }
-            else if state == .outside, self.openVisitStart != nil { self.checkOut(automatic: true) }
+            else if state == .outside {
+                self.closedAt = nil
+                if self.openVisitStart != nil { self.checkOut(automatic: true) }
+            }
         }
     }
 }

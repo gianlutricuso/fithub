@@ -13,6 +13,7 @@ struct AccountView: View {
     @State private var apiKey = ""
     @State private var keyStatus: String?
     @State private var testing = false
+    @State private var showWeight = false
 
     private var widgets: (ok: Bool, text: String) { SharedStore.status }
 
@@ -44,6 +45,9 @@ struct AccountView: View {
 
                     SectionLabel("Tus datos")
                     dataCard.rise(3)
+
+                    SectionLabel("Metas de la semana")
+                    GoalSettingsCard()
 
                     SectionLabel("Nivel de actividad")
                     VStack(spacing: 8) {
@@ -99,7 +103,11 @@ struct AccountView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .screen()
-            .onAppear { apiKey = Keychain.get(ClaudeService.keyName) ?? "" }
+            .sheet(isPresented: $showWeight) { WeightView() }
+            .onAppear {
+                apiKey = Keychain.get(ClaudeService.keyName) ?? ""
+                if Demo.open == "weight" { showWeight = true }
+            }
         }
     }
 
@@ -114,7 +122,7 @@ struct AccountView: View {
             VStack(alignment: .leading, spacing: 3) {
                 TextField("Tu nombre", text: $p.name)
                     .font(.system(size: 19, weight: .bold))
-                Text(verbatim: "\(p.isMale ? "Hombre" : "Mujer") · \(p.age) años · \(p.height) cm · \(Int(p.weight)) kg")
+                Text(verbatim: "\(p.isMale ? "Hombre" : "Mujer") · \(p.age) años · \(p.height) cm · \(p.weight.formatted()) kg")
                     .font(.system(size: 13)).foregroundStyle(Theme.sub)
             }
         }
@@ -143,9 +151,14 @@ struct AccountView: View {
             }
             Hairline()
             SettingRow(icon: "scale", title: "Peso") {
-                ValueStepper(text: "\(Int(p.weight)) kg",
-                             minus: { withAnimation { p.weight = max(35, p.weight - 1) }; changed() },
-                             plus: { withAnimation { p.weight = min(200, p.weight + 1) }; changed() })
+                Button { showWeight = true } label: {
+                    HStack(spacing: 6) {
+                        Text(verbatim: "\(p.weight.formatted()) kg").font(.system(size: 15, weight: .semibold))
+                        Text("Registrar").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.green)
+                        Ic("chev", 14).foregroundStyle(Theme.faint)
+                    }
+                }
+                .buttonStyle(PressStyle())
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 6)

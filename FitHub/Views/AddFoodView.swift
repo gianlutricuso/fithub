@@ -60,6 +60,7 @@ struct AddFoodView: View {
     @ObservedObject private var saved = SavedMeals.shared
     @State private var keep = false
     @State private var showAllSaved = false
+    @State private var showBarcode = false
     @FocusState private var typing: Bool
 
     private static let meals = ["Desayuno", "Almuerzo", "Merienda", "Cena", "Snack"]
@@ -98,6 +99,10 @@ struct AddFoodView: View {
                         savedList
                     }
                     photoCard
+                    if image == nil && !showResult && !loading {
+                        Button { showBarcode = true } label: { Text("Escanear código de barras") }
+                            .buttonStyle(TintButtonStyle(color: Theme.blue))
+                    }
                     describeField
                     Button { analyze() } label: {
                         IconText(icon: "sparkle", text: loading ? "Analizando…" : "Analizar con IA")
@@ -138,6 +143,9 @@ struct AddFoodView: View {
         .foregroundStyle(Theme.text)
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker(image: $image).ignoresSafeArea()
+        }
+        .sheet(isPresented: $showBarcode) {
+            BarcodeView { fill($0, $1, $2, $3, $4, $5) }
         }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
@@ -200,6 +208,21 @@ struct AddFoodView: View {
         fat = m.fat
         saved.markUsed(m)
         save()
+    }
+
+    private func fill(_ product: String, _ grams: Double, _ k: Double, _ p: Double, _ c: Double, _ f: Double) {
+        withAnimation(.spring) {
+            name = product
+            calories = k
+            protein = p
+            carbs = c
+            fat = f
+            notes = "\(grams.formatted()) g o ml · valores de Open Food Facts"
+            viaClaude = false
+            analysis = nil
+            itemKcal = []
+            showResult = true
+        }
     }
 
     private func edit(_ m: SavedMeal) {
@@ -282,7 +305,7 @@ struct AddFoodView: View {
     private var result: some View {
         VStack(spacing: 12) {
             VStack(spacing: 6) {
-                Text(viaClaude ? "ESTIMACIÓN" : "A MANO").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.sub)
+                Text(viaClaude ? "ESTIMACIÓN" : notes.isEmpty ? "A MANO" : "DEL PRODUCTO").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.sub)
                 TextField("Nombre de la comida", text: $name, axis: .vertical)
                     .font(.system(size: 18, weight: .bold))
                     .multilineTextAlignment(.center)

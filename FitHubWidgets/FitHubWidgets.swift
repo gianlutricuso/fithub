@@ -238,5 +238,6 @@ struct FitHubWidgetBundle: WidgetBundle {
         CalorieWidget()
         PhotoWidget()
         ActivityWidget()
+        WorkoutLiveActivity()
     }
 }

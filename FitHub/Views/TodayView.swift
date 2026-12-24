@@ -45,7 +45,8 @@ struct TodayView: View {
                         StatTile(icon: "dumbbell", title: "Gym semana", value: Double(s.gymMinutesWeek), unit: "min", color: Theme.purple)
                     }
                     .rise(5)
-                    WaterCard().rise(6)
+                    GoalsCard().rise(6)
+                    WaterCard().rise(7)
                 }
                 .page()
             }

@@ -1,17 +1,23 @@
 # FitHub — suite de fitness todo en uno para iPhone
 
-App nativa SwiftUI (iOS 17+). Todo queda en tu iPhone; lo único que sale a internet son las fotos/textos de comida que mandás a la API de Claude.
+App nativa SwiftUI (iOS 17+). Todo queda en tu iPhone; a internet salen las fotos y textos de comida y los datos que usa el Coach (a la API de Claude), el número del código de barras que escaneás (a Open Food Facts) y, si creás una cuenta, tu respaldo.
 
 ## Qué hace
 
 | Función | Cómo funciona |
 |---|---|
 | **Caminatas, carreras y bici** | GPS en segundo plano, mapa en vivo, distancia, ritmo, desnivel y calorías (por MET). Guarda la ruta y también la manda a Apple Salud. |
-| **Detección del gimnasio** | Geofence (región circular) alrededor de tu gym. Al entrar/salir iOS despierta la app, registra llegada y salida, calcula el tiempo y te manda una notificación. Descarta visitas < 10 min. |
+| **Detección del gimnasio** | Geofence (región circular) alrededor de tu gym. Al entrar/salir iOS despierta la app, registra llegada y salida, calcula el tiempo y te manda una notificación. Descarta visitas < 10 min. Si iOS avisa tarde, estima la salida y te pide revisarla; podés editar cualquier visita. |
+| **Rutinas de fuerza** | Ejercicios, series, kilos y descanso con timer. Recuerda lo de la última vez y te avisa cuando hacés un récord. |
+| **Peso** | Registro con gráfico y tendencia. Con dos semanas de datos estima tu gasto real y te propone una meta de calorías. |
+| **Metas y rachas** | Días de gym y km por semana, a tu medida. |
+| **Coach IA** | Análisis semanal y chat que conoce tus datos. |
+| **Código de barras** | Valores de Open Food Facts, sin gastar créditos de la API. |
+| **Entreno en vivo** | Tiempo, km y ritmo en la pantalla de bloqueo mientras grabás. |
 | **Calorías con Claude** | Foto (cámara/galería) y/o texto → Claude estima kcal, proteína, carbos y grasas. Podés editar el resultado antes de guardar y se suma al día. |
 | **Widgets** | Anillo de calorías (chico, mediano, pantalla de bloqueo circular/rectangular/inline) y widget de actividad (pasos, km, minutos de gym). |
 | **Hoy** | Anillo grande de calorías, balance comida/ejercicio, macros, pasos (Apple Salud). |
-| **Historial** | Gráficos de 7 días de km y calorías, detalle de cada recorrido con mapa. |
+| **Historial** | Semana, mes y año, comparación con el período anterior, récords y detalle de cada recorrido con mapa. |
 
 ## Cómo compilarla (necesitás una Mac con Xcode 15+)
 
@@ -51,6 +57,7 @@ open FitHub.xcodeproj
 project.yml                  Definición del proyecto (XcodeGen)
 Shared/                      Código compartido app + widgets (snapshot, anillo)
 FitHub/Models/Models.swift   SwiftData: Workout, GymVisit, FoodEntry + estadísticas
+FitHub/Models/FitLogic.swift Cálculos puros, probados con Tests/main.swift en cada compilación
 FitHub/Services/             LocationTracker, GymMonitor, HealthService, ClaudeService, WidgetBridge
 FitHub/Views/                Hoy, Entrenar, Comida, Gimnasio, Historial, Ajustes
 FitHubWidgets/               Widgets (WidgetKit)
@@ -58,4 +65,4 @@ FitHubWidgets/               Widgets (WidgetKit)
 
 ## Ideas para seguir
 
-Live Activity con el entreno en la pantalla de bloqueo, Apple Watch, rutinas y series de gimnasio, peso corporal y gráficos de progreso, recordatorios, y que Claude te dé un resumen semanal.
+Apple Watch, varios gimnasios, medidas corporales y exportar a CSV.

@@ -25,13 +25,13 @@ struct WeekStats {
     var km = 0.0
     var stepsToday = 0
 
-    var gymTarget: Int { 4 }
+    var gymTarget = 4
 
     /// Puntaje de 0 a 100 de la semana.
     var score: Int {
         let food = Double(inRange) / 7 * 40
         let prot = min(plan.protein > 0 ? avgProtein / plan.protein : 0, 1) * 30
-        let gym = min(Double(gymVisits) / Double(gymTarget), 1) * 30
+        let gym = min(Double(gymVisits) / Double(max(gymTarget, 1)), 1) * 30
         return Int((food + prot + gym).rounded())
     }
 
@@ -44,6 +44,7 @@ struct WeekStats {
         var s = WeekStats()
         s.plan = plan
         s.stepsToday = steps
+        s.gymTarget = Profile.shared.gymGoal
         s.days = (1...7).reversed().map { (off: Int) -> DayStat in
             let day = cal.date(byAdding: .day, value: -off, to: today) ?? today
             let list = foods.filter { cal.isDate($0.date, inSameDayAs: day) }
@@ -147,10 +148,10 @@ enum Coach {
         if goal == .strength {
             tips.append(CoachTip(category: "Entrenamiento", title: "Priorizá los básicos con carga progresiva",
                                  body: "Sentadilla, press de banca, peso muerto y press militar en series de 3 a 5 repeticiones. Anotá los kilos y subí 2,5 kg cuando completes todas las series."))
-        } else if (goal.isBulk || goal == .recomp) && w.gymVisits < 4 {
+        } else if (goal.isBulk || goal == .recomp) && w.gymVisits < w.gymTarget {
             tips.append(CoachTip(category: "Entrenamiento",
-                                 title: w.gymVisits < 3 ? "Sumá una sesión más de fuerza" : "Llegá a 4 sesiones de fuerza",
-                                 body: "Fuiste \(w.gymVisits) veces. Con 4 sesiones por semana entrenás cada músculo 2 veces, que es lo que mejor funciona para ganar músculo\(goal == .recomp ? " mientras bajás grasa" : "")."))
+                                 title: "Llegá a tu meta de \(w.gymTarget) sesiones de fuerza",
+                                 body: "Fuiste \(w.gymVisits) veces. Entrenar cada músculo unas 2 veces por semana es lo que mejor funciona para ganar músculo\(goal == .recomp ? " mientras bajás grasa" : "")."))
         }
         if w.gymVisits >= 3 { wins.append("Fuiste \(w.gymVisits) veces al gimnasio esta semana. Buena constancia.") }
 
@@ -194,7 +195,7 @@ enum Coach {
         Últimos 7 días:
         \(days)
         Promedio: \(Int(w.avgKcal)) kcal y \(Int(w.avgProtein)) g de proteína por día registrado.
-        Gimnasio: \(w.gymVisits) visitas, \(Int(w.gymMinutes)) minutos en total.
+        Gimnasio: \(w.gymVisits) visitas (meta \(w.gymTarget) por semana), \(Int(w.gymMinutes)) minutos en total.
         Recorridos: \(w.workouts) (\(String(format: "%.1f", w.km)) km). Pasos de hoy: \(w.stepsToday).
         """
         let system = """

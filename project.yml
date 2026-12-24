@@ -47,6 +47,7 @@ targets:
               - fithub
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        NSSupportsLiveActivities: true
         UIBackgroundModes:
           - location
           - fetch
@@ -57,7 +58,7 @@ targets:
         NSHealthShareUsageDescription: "FitHub lee tus pasos y calorías activas para mostrarte tu resumen diario."
         NSHealthUpdateUsageDescription: "FitHub guarda tus entrenamientos y recorridos en Apple Salud."
         NSMotionUsageDescription: "FitHub usa el sensor de movimiento para contar pasos, detectar tus caminatas y salidas, y no contar los viajes en vehículo."
-        NSCameraUsageDescription: "FitHub usa la cámara para fotografiar tus comidas y analizar sus calorías."
+        NSCameraUsageDescription: "FitHub usa la cámara para fotografiar tus comidas y leer códigos de barras de productos."
 
   FitHubWidgets:
     type: app-extension

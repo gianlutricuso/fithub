@@ -9,7 +9,8 @@ struct FitHubApp: App {
     init() {
         do {
             let config = ModelConfiguration(isStoredInMemoryOnly: Demo.active)
-            container = try ModelContainer(for: Workout.self, GymVisit.self, FoodEntry.self, configurations: config)
+            container = try ModelContainer(for: Workout.self, GymVisit.self, FoodEntry.self,
+                                           Routine.self, GymSession.self, WeightEntry.self, configurations: config)
         } catch {
             fatalError("No se pudo crear la base de datos: \(error)")
         }

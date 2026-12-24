@@ -10,6 +10,7 @@ struct TrackView: View {
     @State private var savedWorkout: Workout?
     @State private var confirmStop = false
     @State private var tooShort = false
+    @State private var showHistory = false
     @State private var camera = MapCameraPosition.userLocation(fallback: .automatic)
     @State private var liveCamera = MapCameraPosition.userLocation(fallback: .automatic)
 
@@ -24,8 +25,10 @@ struct TrackView: View {
             .screen()
             .onAppear {
                 if !Demo.active { t.askPermission() }
+                if Demo.open == "history" { showHistory = true }
                 if Demo.showWorkout { savedWorkout = workouts.first { !$0.route.isEmpty } }
             }
+            .navigationDestination(isPresented: $showHistory) { HistoryView() }
             .sheet(item: $savedWorkout) { w in
                 NavigationStack { WorkoutDetailView(workout: w, isSummary: true) }
             }

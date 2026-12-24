@@ -85,6 +85,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         state = .running
         startTimer()
         watchVehicle()
+        LiveWorkout.start(title: kind.title, icon: kind.icon)
     }
 
     func pause() {
@@ -104,6 +105,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         watchVehicle()
         manager.startUpdatingLocation()
         state = .running
+        tick()
     }
 
     /// Termina la sesión. Devuelve nil si fue demasiado corta para guardarse.
@@ -117,6 +119,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         timer?.invalidate(); timer = nil
         motion.stopActivityUpdates()
         inVehicle = false
+        LiveWorkout.endAll()
 
         let locs = locations, dist = distance, gain = elevationGain, k = kind, start = startDate
         state = .idle; segmentStart = nil
@@ -138,6 +141,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         timer?.invalidate(); timer = nil
         motion.stopActivityUpdates()
         inVehicle = false
+        LiveWorkout.endAll()
         state = .idle; segmentStart = nil
     }
 
@@ -171,7 +175,11 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
     }
 
-    private func tick() { elapsed = currentElapsed() }
+    private func tick() {
+        elapsed = currentElapsed()
+        guard state != .idle else { return }
+        LiveWorkout.update(elapsed: elapsed, paused: state == .paused || inVehicle, meters: distance, kcal: liveCalories)
+    }
 
     // MARK: CLLocationManagerDelegate
 

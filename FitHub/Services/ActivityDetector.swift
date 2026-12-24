@@ -86,7 +86,7 @@ enum ActivityDetector {
 
     /// Despierta la app cada tanto para detectar actividades sin que la abras.
     static func registerBackground() {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: taskID, using: nil) { task in
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: taskID, using: .main) { task in
             scheduleBackground()
             let work = Task { @MainActor in
                 if let ctx = GymMonitor.shared.modelContainer?.mainContext {

@@ -140,6 +140,19 @@ enum ClaudeService {
         return try await send(body: body, key: key)
     }
 
+    /// Charla con el Coach. `turns` va en orden y empieza con un mensaje del usuario.
+    static func chat(system: String, turns: [(mine: Bool, text: String)], model: String) async throws -> String {
+        guard let key = Keychain.get(keyName), !key.isEmpty else { throw ClaudeError.noKey }
+        let body: [String: Any] = [
+            "model": model, "max_tokens": maxTokens, "system": system,
+            "output_config": ["effort": "medium"],
+            "messages": turns.map { ["role": $0.mine ? "user" : "assistant", "content": $0.text] }
+        ]
+        let reply = try await send(body: body, key: key)
+        guard !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ClaudeError.badResponse }
+        return reply
+    }
+
     /// Extrae el primer objeto JSON de un texto y lo decodifica.
     static func decodeJSON<T: Decodable>(_ type: T.Type, from text: String) throws -> T {
         guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start < end,

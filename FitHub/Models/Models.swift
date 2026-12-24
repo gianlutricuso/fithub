@@ -63,6 +63,8 @@ final class Workout {
     var calories: Double
     var elevationGain: Double
     @Attribute(.externalStorage) var routeData: Data
+    /// La distancia la corregiste a mano.
+    var edited: Bool = false
 
     init(kind: ActivityKind, startDate: Date, endDate: Date, distanceMeters: Double,
          movingSeconds: Double, calories: Double, elevationGain: Double, route: [RoutePoint]) {
@@ -82,6 +84,8 @@ final class Workout {
     var coordinates: [CLLocationCoordinate2D] {
         route.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
     }
+    /// El iPhone no mide distancia en bici: sin GPS ni corrección, es una estimación.
+    var estimatedDistance: Bool { kind == .bike && !edited && coordinates.isEmpty }
     var paceSecPerKm: Double? {
         distanceMeters > 50 ? movingSeconds / (distanceMeters / 1000) : nil
     }

@@ -7,6 +7,7 @@ struct WorkoutDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let workout: Workout
     var isSummary = false
+    @State private var editing = false
     @State private var segments: [RouteSegment] = []
     @State private var selected: Int?
 
@@ -43,6 +44,14 @@ struct WorkoutDetailView: View {
                 }
                 .rise(1)
 
+                if workout.estimatedDistance {
+                    Text("La distancia es estimada: el iPhone no la mide en bici sin GPS. Podés corregirla.")
+                        .font(.system(size: 13)).foregroundStyle(Theme.orange).multilineTextAlignment(.center)
+                }
+
+                Button("Corregir actividad") { editing = true }
+                    .buttonStyle(TintButtonStyle())
+
                 if !isSummary {
                     Button(role: .destructive) {
                         context.delete(workout)
@@ -66,6 +75,7 @@ struct WorkoutDetailView: View {
             selected = Demo.selectedSegment
         }
         .background(AppBackground())
+        .sheet(isPresented: $editing) { WorkoutEditView(workout: workout) }
         .navigationTitle("\(workout.kind.title) · \(workout.startDate.formatted(.dateTime.day().month()))")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)

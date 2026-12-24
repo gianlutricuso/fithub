@@ -143,6 +143,10 @@ final class Profile: ObservableObject {
     @Published private(set) var waterMl: Int { didSet { d.set(waterMl, forKey: "w.ml") } }
     @Published private(set) var waterDay: Date { didSet { d.set(waterDay, forKey: "w.day") } }
 
+    /// Metas de la semana: días de gimnasio y kilómetros.
+    @Published var gymGoal: Int { didSet { d.set(gymGoal, forKey: "g.gym") } }
+    @Published var kmGoal: Int { didSet { d.set(kmGoal, forKey: "g.km") } }
+
     @Published var remindMeals: Bool { didSet { d.set(remindMeals, forKey: "n.meals") } }
     @Published var mealMinutes: [String: Int] { didSet { d.set(mealMinutes, forKey: "n.times") } }
     @Published var onlyIfMissing: Bool { didSet { d.set(onlyIfMissing, forKey: "n.missing") } }
@@ -173,6 +177,8 @@ final class Profile: ObservableObject {
         model = savedModel
         waterMl = int("w.ml", 0)
         waterDay = (d.object(forKey: "w.day") as? Date) ?? .distantPast
+        gymGoal = int("g.gym", 4)
+        kmGoal = int("g.km", 10)
         remindMeals = bool("n.meals", true)
         var times: [String: Int] = [:]
         for m in Meal.allCases { times[m.rawValue] = m.defaultMinutes }
@@ -189,9 +195,12 @@ final class Profile: ObservableObject {
 
     // MARK: Cálculo (Mifflin-St Jeor)
 
-    var computed: Plan {
-        let bmr = 10 * weight + 6.25 * Double(height) - 5 * Double(age) + (isMale ? 5 : -161)
-        let tdee = bmr * activity.factor
+    private var bmr: Double { 10 * weight + 6.25 * Double(height) - 5 * Double(age) + (isMale ? 5 : -161) }
+
+    var computed: Plan { plan(tdee: bmr * activity.factor) }
+
+    /// Plan para un gasto diario dado (el de la fórmula, o el real medido con tu peso).
+    func plan(tdee: Double) -> Plan {
         let kcal = (tdee * (1 + goal.adjustment) / 10).rounded() * 10
         let protein = (goal.proteinPerKg * weight).rounded()
         let fat = (kcal * 0.27 / 9).rounded()
@@ -206,6 +215,11 @@ final class Profile: ObservableObject {
     func startManual() {
         let c = computed
         customKcal = c.kcal; customProtein = c.protein; customCarbs = c.carbs; customFat = c.fat
+        manual = true
+    }
+
+    func use(_ plan: Plan) {
+        customKcal = plan.kcal; customProtein = plan.protein; customCarbs = plan.carbs; customFat = plan.fat
         manual = true
     }
 

@@ -17,7 +17,12 @@ enum Reminders {
         let photo = UNNotificationAction(identifier: "OPEN_FOOD", title: "Sacar foto", options: [.foreground])
         center.setNotificationCategories([
             UNNotificationCategory(identifier: "WATER", actions: [addWater], intentIdentifiers: []),
-            UNNotificationCategory(identifier: "MEAL", actions: [photo], intentIdentifiers: [])
+            UNNotificationCategory(identifier: "MEAL", actions: [photo], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "GYM_END", actions: [
+                UNNotificationAction(identifier: "VISIT_OK", title: "Está bien", options: []),
+                UNNotificationAction(identifier: "VISIT_EDIT", title: "Corregir", options: [.foreground]),
+                UNNotificationAction(identifier: "VISIT_LOG", title: "¿Qué entrenaste?", options: [.foreground])
+            ], intentIdentifiers: [])
         ])
     }
 
@@ -153,6 +158,9 @@ final class Router: ObservableObject {
     @Published var tab: Tab = .today
     @Published var showAddFood = false
     @Published var showCoach = false
+    /// Visita para corregir y visita a la que querés cargarle el entrenamiento (desde la notificación).
+    @Published var editVisit: UUID?
+    @Published var logVisit: UUID?
     @Published var toast: Toast?
 
     func handle(_ action: String) {
@@ -169,6 +177,8 @@ final class Router: ObservableObject {
             showCoach = true
         case "gym":
             tab = .gym
+        case "train":
+            tab = .train
         case "today":
             tab = .today
         default:
@@ -202,10 +212,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let action = response.notification.request.content.userInfo["action"] as? String ?? ""
+        let visit = (response.notification.request.content.userInfo["visit"] as? String).flatMap { UUID(uuidString: $0) }
         let id = response.actionIdentifier
         DispatchQueue.main.async {
             if id == "ADD_WATER" {
                 Profile.shared.addWater(250)
+            } else if id == "VISIT_OK" {
+                if let visit { GymMonitor.shared.confirm(visit) }
+            } else if id == UNNotificationDismissActionIdentifier {
+                return
+            } else if let visit {
+                Router.shared.tab = .gym
+                if id == "VISIT_LOG" { Router.shared.logVisit = visit } else { Router.shared.editVisit = visit }
             } else {
                 Router.shared.handle(action)
             }

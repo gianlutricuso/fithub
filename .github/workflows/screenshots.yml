@@ -74,10 +74,24 @@ jobs:
           shot 11-recorrido -tab train -workout
           shot 12-recorrido-tramo -tab train -workout -segment 1
           shot 13-recorrido-grafico -tab train -workout -segment 1 -bottom
+          shot 14-gimnasio-abajo -tab gym -bottom
+          shot 15-entrenamiento -tab gym -open session
+          shot 16-progreso -tab gym -open progress
+          shot 17-rutina -tab gym -open routine
+          shot 18-peso -tab account -open weight
+          shot 19-chat -tab today -sheet coach -open chat
+          shot 20-historial -tab train -open history
           for f in capturas/*.png; do sips -Z 1311 "$f" > /dev/null; done
 
+      # Desde otra rama no se pisan las capturas publicadas: quedan para descargar.
+      - uses: actions/upload-artifact@v4
+        if: always() && github.ref != 'refs/heads/preview'
+        with:
+          name: capturas
+          path: capturas
+
       - name: Publicar capturas
-        if: always()
+        if: always() && github.ref == 'refs/heads/preview'
         run: |
           cd capturas
           git init -q

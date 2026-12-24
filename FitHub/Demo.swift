@@ -9,6 +9,7 @@ enum Demo {
     static let active = args.contains("-demo")
     static let scrolledDown = args.contains("-bottom")
     static let showWorkout = args.contains("-workout")
+    static var open: String? { value("-open") }
     static var selectedSegment: Int? { value("-segment").flatMap { Int($0) } }
 
     /// Recorrido inventado que alterna caminar y correr.
@@ -75,6 +76,15 @@ enum Demo {
         visit(0, 8, 10, 62, auto: true)
         visit(2, 19, 0, 75, auto: true)
         visit(4, 18, 30, 48, auto: false)
+        for t in GymCatalog.templates { context.insert(Routine(name: t.name, exercises: t.exercises)) }
+        for i in 0..<4 {
+            let kg = 60 + Double(3 - i) * 2.5
+            context.insert(GymSession(name: "Empuje", start: at(i * 3 + 1, 19), end: at(i * 3 + 1, 20), exercises: [
+                SessionExercise(name: "Press de banca", sets: (0..<4).map { _ in SetLog(reps: 8, kg: kg, done: true) }),
+                SessionExercise(name: "Press militar", sets: (0..<3).map { _ in SetLog(reps: 10, kg: kg / 2, done: true) })
+            ]))
+        }
+        for i in 0..<6 { context.insert(WeightEntry(date: at(i * 4, 8), kg: 78 + Double(i) * 0.3)) }
         try? context.save()
 
         let p = Profile.shared
@@ -110,6 +120,7 @@ enum Demo {
     static let active = false
     static let scrolledDown = false
     static let showWorkout = false
+    static let open: String? = nil
     static let selectedSegment: Int? = nil
     #endif
 }
