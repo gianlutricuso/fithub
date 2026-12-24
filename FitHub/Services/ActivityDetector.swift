@@ -1,6 +1,7 @@
 import Foundation
 import CoreMotion
 import CryptoKit
+import BackgroundTasks
 import SwiftData
 
 /// Arma solo las caminatas, carreras y salidas en bici a partir del historial de movimiento del iPhone.
@@ -57,10 +58,12 @@ enum ActivityDetector {
             if span.kind != .bike {
                 // Sin pasos no hubo caminata: descarta sacudones arriba de un vehículo.
                 guard let walked = await steps(from: span.start, to: span.end),
-                      Double(walked.steps) >= seconds / 60 * 50, walked.meters >= 250 else { continue }
+                      Double(walked.steps) >= seconds / 60 * 40, walked.meters >= 200 else { continue }
                 distance = walked.meters
                 seconds = min(seconds, span.end.timeIntervalSince(span.start))
             }
+            // CoreMotion no mide distancia en bici: estimo con ~15 km/h (se puede editar después).
+            if span.kind == .bike { distance = seconds * (15.0 / 3.6) }
             let weight = UserDefaults.standard.double(forKey: "weightKg")
             let kcal = LocationTracker.estimateCalories(kind: span.kind, distance: distance, seconds: seconds,
                                                         weight: weight > 0 ? weight : 75)
@@ -75,6 +78,31 @@ enum ActivityDetector {
         if added > 0 { try? context.save() }
         UserDefaults.standard.set(next, forKey: scannedKey)
         return added
+    }
+
+    // MARK: Segundo plano
+
+    static let taskID = "com.fithub.app.scan"
+
+    /// Despierta la app cada tanto para detectar actividades sin que la abras.
+    static func registerBackground() {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: taskID, using: nil) { task in
+            scheduleBackground()
+            let work = Task { @MainActor in
+                if let ctx = GymMonitor.shared.modelContainer?.mainContext {
+                    await scan(context: ctx)
+                    GymMonitor.shared.reconcile()
+                }
+                task.setTaskCompleted(success: true)
+            }
+            task.expirationHandler = { work.cancel() }
+        }
+    }
+
+    static func scheduleBackground() {
+        let request = BGAppRefreshTaskRequest(identifier: taskID)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 2 * 3600)
+        try? BGTaskScheduler.shared.submit(request)
     }
 
     // MARK: Historial
@@ -106,7 +134,7 @@ enum ActivityDetector {
         return .still
     }
 
-    /// Junta lecturas seguidas del mismo tipo. Pausas de hasta 3 minutos no cortan; un vehículo sí.
+    /// Junta lecturas seguidas del mismo tipo. Pausas de hasta 5 minutos (semáforos, esperas) no cortan; un vehículo sí.
     private static func group(_ samples: [CMMotionActivity], until now: Date) -> ([Span], Span?) {
         var spans: [Span] = []
         var current: Span?
@@ -125,7 +153,7 @@ enum ActivityDetector {
             case .run: kind = .run
             case .bike: kind = .bike
             }
-            if var c = current, c.kind == kind, start.timeIntervalSince(c.end) <= 180 {
+            if var c = current, c.kind == kind, start.timeIntervalSince(c.end) <= 300 {
                 c.end = end
                 c.active += end.timeIntervalSince(start)
                 current = c
@@ -134,7 +162,7 @@ enum ActivityDetector {
                 current = Span(kind: kind, start: start, end: end, active: end.timeIntervalSince(start))
             }
         }
-        if let c = current, now.timeIntervalSince(c.end) <= 180 { return (spans, c) }
+        if let c = current, now.timeIntervalSince(c.end) <= 300 { return (spans, c) }
         close()
         return (spans, nil)
     }

@@ -53,7 +53,7 @@ struct RootView: View {
             if Demo.active { return }
             switch new {
             case .active:
-                GymMonitor.shared.refreshOpenVisit()
+                GymMonitor.shared.reconcile()
                 Task {
                     await health.refreshToday()
                     await detect()

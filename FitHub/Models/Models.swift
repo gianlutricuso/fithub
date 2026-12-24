@@ -96,6 +96,8 @@ final class GymVisit {
     var arrival: Date
     var departure: Date?
     var automatic: Bool
+    /// La app cerró la visita sola porque no detectó la salida: conviene revisar la hora.
+    var needsReview: Bool = false
 
     init(arrival: Date, departure: Date? = nil, automatic: Bool) {
         self.id = UUID()

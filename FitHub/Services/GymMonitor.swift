@@ -21,6 +21,15 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var wantsOneShot = false
     /// Visitas más cortas que esto (ej. pasaste por la puerta en auto) se descartan.
     private let minVisitMinutes = 10.0
+    /// Una visita abierta más de esto casi seguro perdió la salida: se cierra sola y queda marcada para revisar.
+    private let maxVisitHours = 5.0
+    /// Última vez que se confirmó que estabas dentro del radio; sirve para estimar la salida si iOS no avisó.
+    private let lastInsideKey = "gym.lastInside"
+    private var lastInside: Date? {
+        get { UserDefaults.standard.object(forKey: lastInsideKey) as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: lastInsideKey) }
+    }
+    var modelContainer: ModelContainer? { container }
 
     override init() {
         let d = UserDefaults.standard
@@ -43,7 +52,29 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
     func configure(container: ModelContainer) {
         self.container = container
         if gymCoordinate != nil { startMonitoring() }
-        Task { @MainActor in self.refreshOpenVisit() }
+        Task { @MainActor in self.reconcile() }
+    }
+
+    /// Se llama al abrir la app y al volver a primer plano: reafirma el monitoreo (iOS lo pierde tras
+    /// reinicios, cortes de permiso o cambios de ajustes) y corrige visitas que quedaron abiertas.
+    @MainActor
+    func reconcile() {
+        authStatus = manager.authorizationStatus
+        if gymCoordinate != nil, hasAlways { startMonitoring() }
+        refreshOpenVisit()
+        closeStaleVisit()
+        if openVisitStart != nil, gymCoordinate != nil,
+           authStatus == .authorizedAlways || authStatus == .authorizedWhenInUse {
+            manager.requestLocation()   // confirma si seguís adentro o ya te fuiste
+        }
+    }
+
+    /// Visita abierta demasiado tiempo: se cierra con una hora estimada y se marca para revisar.
+    @MainActor
+    private func closeStaleVisit() {
+        guard let start = openVisitStart,
+              Date().timeIntervalSince(start) > maxVisitHours * 3600 else { return }
+        checkOut(automatic: true, stale: true)
     }
 
     /// Pide permiso "Siempre" (primero "Al usar la app", luego iOS permite el upgrade) y notificaciones.
@@ -110,6 +141,8 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
         region.notifyOnExit = true
         manager.startMonitoring(for: region)
         manager.requestState(for: region)
+        // Red de seguridad: si el geofence falla, los cambios significativos de ubicación igual despiertan la app.
+        if hasAlways { manager.startMonitoringSignificantLocationChanges() }
     }
 
     // MARK: Visitas
@@ -128,20 +161,37 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard !all.contains(where: { $0.departure == nil }) else { return }
         ctx.insert(GymVisit(arrival: .now, automatic: automatic))
         try? ctx.save()
+        lastInside = .now
         openVisitStart = .now
         if automatic { notify(title: "Llegaste al gimnasio", body: "Empecé a contar tu tiempo. Buen entreno.") }
         WidgetBridge.refresh(context: ctx)
     }
 
     @MainActor
-    func checkOut(automatic: Bool) {
+    func checkOut(automatic: Bool, stale: Bool = false) {
         guard let ctx = container?.mainContext else { return }
         let all = (try? ctx.fetch(FetchDescriptor<GymVisit>())) ?? []
         guard let visit = all.first(where: { $0.departure == nil }) else { return }
-        visit.departure = .now
+        let now = Date()
+        var end = now
+        var review = false
+        // Si la salida se detecta tarde (iOS no avisó a tiempo), no cuentes las horas que pasaron afuera.
+        if automatic {
+            let seen = max(lastInside ?? visit.arrival, visit.arrival)
+            if stale || now.timeIntervalSince(seen) > 20 * 60 {
+                review = true
+                end = seen.timeIntervalSince(visit.arrival) >= 30 * 60
+                    ? seen : min(now, visit.arrival.addingTimeInterval(90 * 60))
+            }
+        }
+        visit.departure = end
+        visit.needsReview = review
         let mins = visit.minutes
-        if automatic && mins < minVisitMinutes {
+        if automatic && !review && mins < minVisitMinutes {
             ctx.delete(visit)   // falso positivo (pasaste cerca)
+        } else if review {
+            notify(title: "Revisá tu visita al gimnasio",
+                   body: "No detecté tu salida; la cerré en \(Fmt.clock(end)). Tocala para corregir la hora.")
         } else if automatic {
             notify(title: "Entrenamiento terminado", body: "Estuviste \(Fmt.minutes(mins)) en el gimnasio.")
         }
@@ -175,9 +225,21 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard wantsOneShot, let loc = locations.last else { return }
-        wantsOneShot = false
-        store(loc.coordinate)
+        guard let loc = locations.last else { return }
+        if wantsOneShot {
+            wantsOneShot = false
+            store(loc.coordinate)
+            return
+        }
+        // Lectura de respaldo (cambio significativo o chequeo al abrir): confirma si seguís dentro.
+        guard let c = gymCoordinate else { return }
+        let r = min(max(radius, 100), manager.maximumRegionMonitoringDistance)
+        let dist = loc.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
+        let margin = max(loc.horizontalAccuracy, 30)
+        Task { @MainActor in
+            if dist <= r { self.lastInside = loc.timestamp }
+            else if dist > r + margin, self.openVisitStart != nil { self.checkOut(automatic: true) }
+        }
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
@@ -186,18 +248,28 @@ final class GymMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
         guard region.identifier == regionID else { return }
-        Task { @MainActor in self.checkIn(automatic: true) }
+        Task { @MainActor in self.checkIn(automatic: true); self.lastInside = .now }
     }
 
     func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
         guard region.identifier == regionID else { return }
-        Task { @MainActor in self.checkOut(automatic: true) }
+        Task { @MainActor in
+            self.lastInside = .now   // iOS avisa la salida al momento: hasta ahora estabas adentro
+            self.checkOut(automatic: true)
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {
+        // Reintenta más tarde en vez de quedarte sin detección.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+            if self?.gymCoordinate != nil { self?.startMonitoring() }
+        }
     }
 
     func locationManager(_ manager: CLLocationManager, didDetermineState state: CLRegionState, for region: CLRegion) {
         guard region.identifier == regionID else { return }
         Task { @MainActor in
-            if state == .inside { self.checkIn(automatic: true) }
+            if state == .inside { self.checkIn(automatic: true); self.lastInside = .now }
             else if state == .outside, self.openVisitStart != nil { self.checkOut(automatic: true) }
         }
     }

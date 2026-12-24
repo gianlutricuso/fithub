@@ -49,6 +49,9 @@ targets:
           - UIInterfaceOrientationPortrait
         UIBackgroundModes:
           - location
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.fithub.app.scan
         NSLocationWhenInUseUsageDescription: "FitHub usa tu ubicación para registrar tus caminatas, carreras y recorridos."
         NSLocationAlwaysAndWhenInUseUsageDescription: "FitHub usa tu ubicación en segundo plano para grabar tus recorridos y detectar automáticamente cuándo llegás y salís del gimnasio."
         NSHealthShareUsageDescription: "FitHub lee tus pasos y calorías activas para mostrarte tu resumen diario."

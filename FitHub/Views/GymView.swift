@@ -8,6 +8,7 @@ struct GymView: View {
     @ObservedObject private var gym = GymMonitor.shared
     @State private var showManual = false
     @State private var showConfig = false
+    @State private var editing: GymVisit?
 
     private var weekStart: Date {
         Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
@@ -26,6 +27,7 @@ struct GymView: View {
                                  trailing: AnyView(RoundGlassButton(icon: "plus", bold: true) { showManual = true }))
                         .rise(0)
 
+                    reviewBanner.rise(1)
                     statusCard.rise(1)
                     gymCard.rise(2)
 
@@ -46,10 +48,27 @@ struct GymView: View {
             }
             .screen()
             .sheet(isPresented: $showManual) { ManualVisitView() }
+            .sheet(item: $editing) { VisitEditView(visit: $0) }
         }
     }
 
     // MARK: Estado
+
+    /// Visitas que la app cerró sola porque no detectó la salida.
+    @ViewBuilder private var reviewBanner: some View {
+        if let v = visits.first(where: { $0.needsReview }) {
+            Button { editing = v } label: {
+                HStack(spacing: 10) {
+                    Ic("target", 18, bold: true).foregroundStyle(Theme.orange)
+                    Text("No detecté tu salida del \(Fmt.day(v.arrival)). Tocá para corregir la hora.")
+                        .font(.system(size: 14, weight: .semibold)).multilineTextAlignment(.leading)
+                    Spacer()
+                }
+                .glass(border: Theme.orange.opacity(0.5))
+            }
+            .buttonStyle(PressStyle())
+        }
+    }
 
     @ViewBuilder private var statusCard: some View {
         if let start = gym.openVisitStart {
@@ -66,6 +85,11 @@ struct GymView: View {
                     IconText(icon: "check", text: "Terminé de entrenar")
                 }
                 .buttonStyle(TintButtonStyle())
+                Button("Corregir hora de llegada") {
+                    editing = visits.first(where: { $0.departure == nil })
+                }
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.sub)
+                .padding(.top, 4)
             }
             .glass(border: Theme.purple.opacity(0.4))
         } else {
@@ -195,11 +219,18 @@ struct GymView: View {
                             .font(.system(size: 13)).foregroundStyle(Theme.sub)
                     }
                     Spacer()
+                    if v.needsReview {
+                        Text("Revisar").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.orange)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Theme.orange.opacity(0.15), in: Capsule())
+                    }
                     Text(verbatim: "\(Int(v.minutes.rounded())) min").font(.system(size: 16, weight: .bold).monospacedDigit())
                 }
                 .padding(.vertical, 11)
                 .contentShape(Rectangle())
+                .onTapGesture { editing = v }
                 .contextMenu {
+                    Button("Editar horas") { editing = v }
                     Button("Eliminar", role: .destructive) {
                         context.delete(v)
                         try? context.save()
@@ -212,6 +243,70 @@ struct GymView: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 4)
         .glass(padding: 0)
+    }
+}
+
+// MARK: - Editar visita
+
+struct VisitEditView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    let visit: GymVisit
+    @State private var arrival: Date
+    @State private var departure: Date
+    @State private var ongoing: Bool
+
+    init(visit: GymVisit) {
+        self.visit = visit
+        _arrival = State(initialValue: visit.arrival)
+        _departure = State(initialValue: visit.departure ?? .now)
+        _ongoing = State(initialValue: visit.departure == nil)
+    }
+
+    private var valid: Bool { ongoing || departure > arrival }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                DatePicker("Llegada", selection: $arrival, in: ...Date.now)
+                Toggle("Sigo en el gimnasio", isOn: $ongoing)
+                if !ongoing {
+                    DatePicker("Salida", selection: $departure, in: arrival...Date.now)
+                    Text(verbatim: "Duración: \(Fmt.minutes(max(departure.timeIntervalSince(arrival), 0) / 60))")
+                        .foregroundStyle(Theme.sub)
+                }
+                Section {
+                    Button("Eliminar visita", role: .destructive) {
+                        context.delete(visit)
+                        finish()
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(AppBackground())
+            .navigationTitle("Editar visita")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Guardar") {
+                        visit.arrival = arrival
+                        visit.departure = ongoing ? nil : departure
+                        visit.needsReview = false
+                        finish()
+                    }
+                    .disabled(!valid)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private func finish() {
+        try? context.save()
+        GymMonitor.shared.refreshOpenVisit()
+        WidgetBridge.refresh(context: context)
+        dismiss()
     }
 }
 
