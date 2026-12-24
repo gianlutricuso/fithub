@@ -207,7 +207,7 @@ struct SessionView: View {
     var body: some View {
         VStack(spacing: 0) {
             SheetHeader(title: session.name) {
-                Button("Cerrar") { store(); dismiss() }.font(.system(size: 16)).foregroundStyle(Theme.sub)
+                Button("Cerrar") { close() }.font(.system(size: 16)).foregroundStyle(Theme.sub)
             } trailing: {
                 Button(live ? "Terminar" : "Guardar") { finish() }
                     .font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.green)
@@ -399,8 +399,19 @@ struct SessionView: View {
     private func remove() {
         stopRest()
         dismiss()
-        context.delete(session)
-        try? context.save()
+        // Se borra cuando la pantalla ya se cerró: mientras tanto todavía lee sus datos.
+        let (ctx, old) = (context, session)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+            ctx.delete(old)
+            try? ctx.save()
+        }
+    }
+
+    private func close() {
+        // Uno ya terminado y sin series hechas no aporta nada.
+        if !live && doneCount == 0 { remove(); return }
+        store()
+        dismiss()
     }
 
     private func finish() {
