@@ -18,19 +18,19 @@ struct WidgetGallery: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
 
                         SectionLabel("Calorías")
-                        pair({ card { CalorieWidgetView(s: s, family: .systemSmall) }, { card { PhotoWidgetView(family: .systemSmall) } })
+                        pair({ card { CalorieWidgetView(s: s, family: .systemSmall) } }, { card { PhotoWidgetView(family: .systemSmall) } })
                         wide { CalorieWidgetView(s: s, family: .systemMedium) }
                         wide(height: 358) { CalorieWidgetView(s: s, family: .systemLarge) }
 
                         SectionLabel("Accesos rápidos").id("widgets2")
                         wide { PhotoWidgetView(family: .systemMedium) }
                         SectionLabel("Agua y gimnasio")
-                        pair({ card(Theme.blue) { WaterWidgetView(s: s, family: .systemSmall) }, { card(Theme.purple) { GymWidgetView(s: s, family: .systemSmall) } })
+                        pair({ card(Theme.blue) { WaterWidgetView(s: s, family: .systemSmall) } }, { card(Theme.purple) { GymWidgetView(s: s, family: .systemSmall) } })
                         SectionLabel("Actividad")
                         wide(Theme.blue) { ActivityWidgetView(s: s, family: .systemMedium) }
 
                         SectionLabel("Semana y peso").id("widgets3")
-                        pair({ card(Theme.purple) { WeekWidgetView(s: s, family: .systemSmall) }, { card { WeightWidgetView(s: s) } })
+                        pair({ card(Theme.purple) { WeekWidgetView(s: s, family: .systemSmall) } }, { card { WeightWidgetView(s: s) } })
                         wide(Theme.purple) { WeekWidgetView(s: s, family: .systemMedium) }
                         SectionLabel("Coach")
                         wide(Theme.magenta) { CoachWidgetView(s: s) }
