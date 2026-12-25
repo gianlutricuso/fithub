@@ -13,7 +13,7 @@ jobs:
 
       - name: Probar la lógica
         run: |
-          swiftc FitHub/Models/FitLogic.swift Tests/main.swift -o /tmp/pruebas
+          swiftc FitHub/Models/FitLogic.swift Shared/SnapshotData.swift Tests/main.swift -o /tmp/pruebas
           /tmp/pruebas
 
   build:

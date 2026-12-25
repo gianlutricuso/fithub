@@ -1,101 +1,37 @@
-import WidgetKit
+import AppIntents
 import SwiftUI
+import WidgetKit
 
-private extension View {
-    func warning(_ text: String?) -> some View {
-        overlay(alignment: .bottom) {
-            if let text {
-                Text(text)
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Theme.orange, in: Capsule())
-            }
-        }
-    }
+private struct FamilyReader<Content: View>: View {
+    @Environment(\.widgetFamily) private var family
+    @ViewBuilder let content: (WidgetFamily) -> Content
+    var body: some View { content(family) }
 }
 
-private let sub = Color.white.opacity(0.6)
-
-// MARK: - Widget 1: anillo de calorías
-
-struct CalorieWidgetView: View {
-    @Environment(\.widgetFamily) private var family
+/// Lo común a todos los widgets con datos: vinculación, avisos y fondo.
+private struct Shell<Content: View>: View {
     let entry: FitEntry
-    private var s: FitSnapshot { entry.snap }
+    var tint = Color(hex: 0x1fae55)
+    let action: String
+    @ViewBuilder let content: (FitSnapshot, WidgetFamily) -> Content
 
     var body: some View {
-        switch family {
-        case .accessoryCircular:
-            Gauge(value: min(s.progress, 1)) {
-                Text("kcal")
-            } currentValueLabel: {
-                Text(verbatim: "\(Int(s.caloriesIn))")
-            }
-            .gaugeStyle(.accessoryCircularCapacity)
-
-        case .accessoryRectangular:
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Calorías de hoy").font(.headline)
-                Gauge(value: min(s.progress, 1)) { EmptyView() }
-                    .gaugeStyle(.accessoryLinearCapacity)
-                Text(verbatim: "\(Int(s.caloriesIn)) / \(Int(s.calorieGoal)) kcal").font(.caption)
-            }
-
-        case .accessoryInline:
-            Text(verbatim: "\(Int(s.caloriesIn)) de \(Int(s.calorieGoal)) kcal")
-
-        case .systemMedium:
-            HStack(spacing: 16) {
-                ring(size: 120, numberSize: 22, label: "kcal")
-                VStack(alignment: .leading, spacing: 7) {
-                    HStack {
-                        Ic("flame", 14).foregroundStyle(Theme.green)
-                        Text("Quedan").foregroundStyle(sub)
-                        Spacer()
-                        Text(verbatim: "\(max(Int(s.remaining), 0)) kcal").bold()
-                    }
-                    .font(.system(size: 12))
-                    macro("Proteína", s.protein, s.proteinGoal, Theme.pink)
-                    macro("Carbos", s.carbs, s.carbsGoal, Theme.orange)
-                    macro("Grasas", s.fat, s.fatGoal, Theme.blue)
-                }
-            }
-
-        default:
-            ring(size: 130, numberSize: 24, label: "de \(Int(s.calorieGoal))")
+        FamilyReader { family in
+            if let code = entry.pairing { PairingView(code: code) }
+            else { content(entry.snap, family).overlay(alignment: .bottom) { warning } }
         }
+        .foregroundStyle(.white)
+        .containerBackground(for: .widget) { WidgetBackdrop(tint: tint) }
+        .widgetURL(URL(string: "fithub://\(action)"))
     }
 
-    private func ring(size: CGFloat, numberSize: CGFloat, label: String) -> some View {
-        ZStack {
-            DayRings(kcal: s.progress, protein: s.proteinProgress, carbs: s.carbsProgress, fat: s.fatProgress,
-                     full: true, animated: false)
-            VStack(spacing: 0) {
-                Text(verbatim: "\(Int(s.caloriesIn))")
-                    .font(.system(size: numberSize, weight: .heavy))
-                    .minimumScaleFactor(0.6)
-                Text(label).font(.system(size: 10)).foregroundStyle(sub)
-            }
-        }
-        .frame(maxWidth: size, maxHeight: size)
-    }
-
-    private func macro(_ name: String, _ v: Double, _ goal: Double, _ c: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text(name).foregroundStyle(sub)
-                Spacer()
-                Text(verbatim: "\(Int(v))/\(Int(goal)) g").fontWeight(.semibold)
-            }
-            .font(.system(size: 11))
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(c.opacity(0.2))
-                    Capsule().fill(c).frame(width: max(g.size.width * min(goal > 0 ? v / goal : 0, 1), 5))
-                }
-            }
-            .frame(height: 5)
+    @ViewBuilder private var warning: some View {
+        if let text = entry.problem {
+            Text(text)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.black)
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background(Theme.orange, in: Capsule())
         }
     }
 }
@@ -103,57 +39,19 @@ struct CalorieWidgetView: View {
 struct CalorieWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "CalorieWidget", provider: FitProvider()) { entry in
-            Group {
-                if let code = entry.pairing { PairingView(code: code) }
-                else { CalorieWidgetView(entry: entry).warning(entry.problem) }
-            }
-                .foregroundStyle(.white)
-                .containerBackground(for: .widget) { WidgetBackdrop() }
-                .widgetURL(URL(string: "fithub://today"))
+            Shell(entry: entry, action: "today") { CalorieWidgetView(s: $0, family: $1) }
         }
         .configurationDisplayName("Calorías del día")
-        .description("Tu anillo de calorías y macros.")
-        .supportedFamilies([.systemSmall, .systemMedium,
+        .description("Tu anillo de calorías y macros. El grande es un resumen completo.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
-    }
-}
-
-// MARK: - Widget 2: agregar foto de comida
-
-struct PhotoWidgetView: View {
-    @Environment(\.widgetFamily) private var family
-    let entry: FitEntry
-
-    var body: some View {
-        if family == .accessoryCircular {
-            ZStack {
-                AccessoryWidgetBackground()
-                Ic("camera", 24)
-            }
-        } else {
-            VStack(alignment: .leading) {
-                Ic("camera", 24)
-                    .foregroundStyle(Theme.green)
-                    .frame(width: 46, height: 46)
-                    .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                Spacer()
-                Text("Foto de\ncomida").font(.system(size: 16, weight: .bold)).lineSpacing(-2)
-                HStack(spacing: 4) {
-                    Ic("sparkle", 12).foregroundStyle(Theme.magenta)
-                    Text("Analizar con IA").foregroundStyle(sub)
-                }
-                .font(.system(size: 11, weight: .medium))
-                .padding(.top, 2)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        }
     }
 }
 
 struct PhotoWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "PhotoWidget", provider: PlainProvider()) { entry in
-            PhotoWidgetView(entry: entry)
+        StaticConfiguration(kind: "PhotoWidget", provider: PlainProvider()) { _ in
+            FamilyReader { PhotoWidgetView(family: $0) }
                 .foregroundStyle(.white)
                 .containerBackground(for: .widget) {
                     ZStack {
@@ -164,73 +62,91 @@ struct PhotoWidget: Widget {
                 }
                 .widgetURL(URL(string: "fithub://add"))
         }
-        .configurationDisplayName("Agregar foto")
-        .description("Abrí la cámara para cargar tu comida con IA.")
-        .supportedFamilies([.systemSmall, .accessoryCircular])
-    }
-}
-
-// MARK: - Widget 3: actividad y agua
-
-struct ActivityWidgetView: View {
-    @Environment(\.widgetFamily) private var family
-    let entry: FitEntry
-    private var s: FitSnapshot { entry.snap }
-
-    var body: some View {
-        if family == .systemMedium {
-            HStack(spacing: 10) {
-                tile("steps", Theme.blue, "\(s.steps)", "pasos")
-                tile("route", Theme.green, String(format: "%.1f", s.distanceKm), "km hoy")
-                tile("drop", Theme.sky, "\(s.waterMl)", "ml de agua")
-                tile("dumbbell", Theme.purple, "\(s.gymMinutesWeek)", "min gym")
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                small("steps", Theme.blue, "\(s.steps) pasos")
-                small("flame", Theme.orange, "\(Int(s.caloriesOut)) kcal")
-                small("drop", Theme.sky, "\(s.waterMl) ml")
-                small("dumbbell", Theme.purple, "\(s.gymMinutesWeek) min gym")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func tile(_ icon: String, _ color: Color, _ value: String, _ label: String) -> some View {
-        VStack(spacing: 4) {
-            Ic(icon, 20).foregroundStyle(color)
-            Text(value).font(.system(size: 18, weight: .heavy)).minimumScaleFactor(0.5).lineLimit(1)
-            Text(label).font(.system(size: 10)).foregroundStyle(sub)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func small(_ icon: String, _ color: Color, _ text: String) -> some View {
-        HStack(spacing: 8) {
-            Ic(icon, 18).foregroundStyle(color).frame(width: 20)
-            Text(text).font(.system(size: 14, weight: .bold))
-        }
+        .configurationDisplayName("Accesos rápidos")
+        .description("Foto de comida. El mediano suma código de barras, entrenar y Coach.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
     }
 }
 
 struct ActivityWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "ActivityWidget", provider: FitProvider()) { entry in
-            Group {
-                if let code = entry.pairing { PairingView(code: code) }
-                else { ActivityWidgetView(entry: entry).warning(entry.problem) }
-            }
-                .foregroundStyle(.white)
-                .containerBackground(for: .widget) { WidgetBackdrop(tint: Theme.blue) }
-                .widgetURL(URL(string: "fithub://today"))
+            Shell(entry: entry, tint: Theme.blue, action: "today") { ActivityWidgetView(s: $0, family: $1) }
         }
         .configurationDisplayName("Actividad")
-        .description("Pasos, distancia, agua y gimnasio.")
+        .description("Pasos, distancia, calorías activas, gimnasio y agua.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
 
-// MARK: - Bundle
+struct WaterWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "WaterWidget", provider: FitProvider()) { entry in
+            Shell(entry: entry, tint: Theme.blue, action: "today") { WaterWidgetView(s: $0, family: $1) }
+        }
+        .configurationDisplayName("Agua")
+        .description("Sumá un vaso sin abrir la app.")
+        .supportedFamilies([.systemSmall, .accessoryCircular])
+    }
+}
+
+struct WeekWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "WeekWidget", provider: FitProvider()) { entry in
+            Shell(entry: entry, tint: Theme.purple, action: "today") { WeekWidgetView(s: $0, family: $1) }
+        }
+        .configurationDisplayName("Tu semana")
+        .description("Metas de gimnasio y kilómetros, y tus rachas.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+struct GymWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "GymWidget", provider: FitProvider()) { entry in
+            Shell(entry: entry, tint: Theme.purple, action: "gym") { GymWidgetView(s: $0, family: $1) }
+        }
+        .configurationDisplayName("Gimnasio")
+        .description("Días de la semana, qué rutina te toca y el tiempo mientras entrenás.")
+        .supportedFamilies([.systemSmall, .accessoryRectangular])
+    }
+}
+
+struct WeightWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "WeightWidget", provider: FitProvider()) { entry in
+            Shell(entry: entry, action: "weight") { s, _ in WeightWidgetView(s: s) }
+        }
+        .configurationDisplayName("Peso")
+        .description("Tu último peso y cómo viene cambiando.")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+struct CoachWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "CoachWidget", provider: FitProvider()) { entry in
+            Shell(entry: entry, tint: Theme.magenta, action: "coach") { s, _ in CoachWidgetView(s: s) }
+        }
+        .configurationDisplayName("Coach IA")
+        .description("El consejo más importante para vos hoy.")
+        .supportedFamilies([.systemMedium])
+    }
+}
+
+/// Botón para el Centro de control, la pantalla de bloqueo o el botón de acción (iOS 18 o posterior).
+@available(iOS 18.0, *)
+struct WaterControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "WaterControl") {
+            ControlWidgetButton(action: AddWaterIntent(ml: 250)) {
+                Label("Agua 250 ml", systemImage: "drop.fill")
+            }
+        }
+        .displayName("Sumar agua")
+        .description("Suma 250 ml en FitHub.")
+    }
+}
 
 @main
 struct FitHubWidgetBundle: WidgetBundle {
@@ -238,6 +154,12 @@ struct FitHubWidgetBundle: WidgetBundle {
         CalorieWidget()
         PhotoWidget()
         ActivityWidget()
+        WaterWidget()
+        WeekWidget()
+        GymWidget()
+        WeightWidget()
+        CoachWidget()
         WorkoutLiveActivity()
+        if #available(iOS 18.0, *) { WaterControl() }
     }
 }

@@ -14,6 +14,8 @@ struct AccountView: View {
     @State private var keyStatus: String?
     @State private var testing = false
     @State private var showWeight = false
+    @State private var showWidgets = false
+    @ObservedObject private var router = Router.shared
 
     private var widgets: (ok: Bool, text: String) { SharedStore.status }
 
@@ -76,6 +78,10 @@ struct AccountView: View {
                     }
                     .glass()
 
+                    SectionLabel("Widgets")
+                    Button { showWidgets = true } label: { IconText(icon: "today", text: "Ver widgets", size: 18, bold: false) }
+                        .buttonStyle(TintButtonStyle(color: Theme.green))
+
                     SectionLabel("Permisos")
                     VStack(spacing: 10) {
                         Button { Task { await health.requestAuthorization() } } label: {
@@ -104,9 +110,16 @@ struct AccountView: View {
             .scrollDismissesKeyboard(.interactively)
             .screen()
             .sheet(isPresented: $showWeight) { WeightView() }
+            .sheet(isPresented: $showWidgets) { WidgetGallery() }
+            .onChange(of: router.openWeight, initial: true) { _, open in
+                guard open else { return }
+                router.openWeight = false
+                showWeight = true
+            }
             .onAppear {
                 apiKey = Keychain.get(ClaudeService.keyName) ?? ""
                 if Demo.open == "weight" { showWeight = true }
+                if Demo.open?.hasPrefix("widgets") == true { showWidgets = true }
             }
         }
     }

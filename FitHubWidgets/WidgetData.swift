@@ -3,8 +3,8 @@ import SwiftUI
 import Security
 
 struct FitEntry: TimelineEntry {
-    let date: Date
-    let snap: FitSnapshot
+    var date: Date
+    var snap: FitSnapshot
     /// Código que hay que escribir en la app para vincular este widget.
     var pairing: String? = nil
     /// Si no es nil, el widget no está recibiendo datos de la app.
@@ -97,7 +97,12 @@ struct FitProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<FitEntry>) -> Void) {
         Task {
             let entry = await WidgetData.entry()
-            completion(Timeline(entries: [entry], policy: .after(nextRefresh(entry))))
+            // La de medianoche ya va lista: el día arranca en cero aunque iOS no despierte al widget a tiempo.
+            let midnight = Calendar.current.startOfDay(for: Date().addingTimeInterval(86400))
+            var tomorrow = entry
+            tomorrow.date = midnight
+            tomorrow.snap = entry.snap.rolled(to: midnight)
+            completion(Timeline(entries: [entry, tomorrow], policy: .after(nextRefresh(entry))))
         }
     }
 }

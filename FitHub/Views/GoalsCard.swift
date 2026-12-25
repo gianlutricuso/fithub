@@ -61,6 +61,7 @@ struct GoalsCard: View {
 }
 
 struct GoalSettingsCard: View {
+    @Environment(\.modelContext) private var context
     @ObservedObject private var p = Profile.shared
 
     var body: some View {
@@ -77,5 +78,6 @@ struct GoalSettingsCard: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 6)
         .glass(padding: 0)
+        .onChange(of: [p.gymGoal, p.kmGoal]) { _, _ in WidgetBridge.refresh(context: context) }
     }
 }

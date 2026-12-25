@@ -15,7 +15,7 @@ App nativa SwiftUI (iOS 17+). Todo queda en tu iPhone; a internet salen las foto
 | **Código de barras** | Valores de Open Food Facts, sin gastar créditos de la API. |
 | **Entreno en vivo** | Tiempo, km y ritmo en la pantalla de bloqueo mientras grabás. |
 | **Calorías con Claude** | Foto (cámara/galería) y/o texto → Claude estima kcal, proteína, carbos y grasas. Podés editar el resultado antes de guardar y se suma al día. |
-| **Widgets** | Anillo de calorías (chico, mediano, pantalla de bloqueo circular/rectangular/inline) y widget de actividad (pasos, km, minutos de gym). |
+| **Widgets** | Calorías (chico, mediano, grande y bloqueo), accesos rápidos, actividad, agua con botón para sumar, semana y rachas, gimnasio, peso y Coach. En iOS 18, botón de agua en el Centro de control. Se ven todos en Cuenta ▸ Ver widgets. |
 | **Hoy** | Anillo grande de calorías, balance comida/ejercicio, macros, pasos (Apple Salud). |
 | **Historial** | Semana, mes y año, comparación con el período anterior, récords y detalle de cada recorrido con mapa. |
 

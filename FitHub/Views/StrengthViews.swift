@@ -426,6 +426,7 @@ struct SessionView: View {
         }
         if wasLive { session.end = .now }
         store()
+        WidgetBridge.refresh(context: context)
         let records = newRecords()
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         if let first = records.first {

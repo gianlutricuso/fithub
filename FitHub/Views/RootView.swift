@@ -53,6 +53,8 @@ struct RootView: View {
             if Demo.active { return }
             switch new {
             case .active:
+                let pending = WaterQueue.take()
+                if pending > 0 { profile.addWater(pending) }
                 GymMonitor.shared.reconcile()
                 Task {
                     await health.refreshToday()

@@ -158,6 +158,9 @@ final class Router: ObservableObject {
     @Published var tab: Tab = .today
     @Published var showAddFood = false
     @Published var showCoach = false
+    /// Pantallas que abren los widgets.
+    @Published var openScanner = false
+    @Published var openWeight = false
     /// Visita para corregir y visita a la que querés cargarle el entrenamiento (desde la notificación).
     @Published var editVisit: UUID?
     @Published var logVisit: UUID?
@@ -177,6 +180,13 @@ final class Router: ObservableObject {
             showCoach = true
         case "gym":
             tab = .gym
+        case "scan":
+            tab = .today
+            openScanner = true
+            showAddFood = true
+        case "weight":
+            tab = .account
+            openWeight = true
         case "train":
             tab = .train
         case "today":

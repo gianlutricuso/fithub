@@ -1,7 +1,7 @@
 import Foundation
 
 // Pruebas de FitLogic. Se corren en GitHub con:
-//   swiftc FitHub/Models/FitLogic.swift Tests/main.swift -o /tmp/pruebas && /tmp/pruebas
+//   swiftc FitHub/Models/FitLogic.swift Shared/SnapshotData.swift Tests/main.swift -o /tmp/pruebas && /tmp/pruebas
 
 var failures = 0
 func check(_ ok: Bool, _ what: String) {
@@ -95,6 +95,37 @@ do {
     check(near(Product.parse(Data(kj.utf8))?.kcal ?? 0, 100), "convierte kJ a kcal")
     check(Product.parse(Data(#"{"status":0}"#.utf8)) == nil, "producto inexistente")
     check(Product.parse(Data(#"{"product":{"product_name":"X","nutriments":{}}}"#.utf8)) == nil, "producto sin calorías")
+}
+
+// Resumen para los widgets (9/12/2026 es miércoles)
+do {
+    let noon = date(2026, 12, 9)
+    let seconds = noon.timeIntervalSinceReferenceDate
+    let old = FitSnapshot.decode(Data(#"{"caloriesIn":900,"calorieGoal":2100,"steps":4000,"updated":\#(seconds)}"#.utf8), now: noon, calendar: cal)
+    check(old.caloriesIn == 900 && old.steps == 4000 && old.gymGoal == 4, "entiende lo que guardó la versión anterior")
+
+    var s = FitSnapshot.preview
+    s.updated = noon
+    s.gymStart = date(2026, 12, 9, 11)
+    let data = try! JSONEncoder().encode(s)
+    let back = FitSnapshot.decode(data, now: noon, calendar: cal)
+    check(back.waterMl == 1250 && back.weights == s.weights && back.gymStart == s.gymStart && back.tipTitle == s.tipTitle && back.days == s.days, "ida y vuelta sin perder datos")
+
+    let tomorrow = s.rolled(to: date(2026, 12, 10, 0, 0), calendar: cal)
+    check(tomorrow.caloriesIn == 0 && tomorrow.waterMl == 0 && tomorrow.steps == 0, "a medianoche lo diario vuelve a cero")
+    check(tomorrow.gymDays == 3 && tomorrow.calorieGoal == 2460 && tomorrow.weights == s.weights, "y se conservan metas, semana y peso")
+    check(tomorrow.gymStart == nil, "una visita abierta de 13 h no sigue contando")
+    check(s.rolled(to: date(2026, 12, 14, 9), calendar: cal).gymDays == 0, "el lunes arranca la semana en cero")
+
+    s.days = [FitSnapshot.Day(date: date(2026, 12, 8), kcal: 2000), FitSnapshot.Day(date: date(2026, 12, 1), kcal: 999)]
+    let week = s.lastWeek(now: noon, calendar: cal)
+    check(week.map(\.kcal) == [0, 0, 0, 0, 0, 2000, 0], "barras de 7 días, vacías en cero")
+
+    s.tipTitle = String(repeating: "ñ", count: 120); s.tipBody = String(repeating: "ñ", count: 260)
+    s.nextRoutine = String(repeating: "ñ", count: 40); s.weights = Array(repeating: 78.123456789, count: 10)
+    s.days = (0..<7).map { FitSnapshot.Day(date: noon.addingTimeInterval(Double($0) * 86400.123), kcal: 2345) }
+    let size = (try! JSONEncoder().encode(s)).count
+    check(size < 4000, "entra en el límite del servidor: \(size) de 4000 bytes")
 }
 
 print(failures == 0 ? "Todas las pruebas pasaron." : "\(failures) pruebas fallaron.")

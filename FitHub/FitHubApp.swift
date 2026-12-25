@@ -16,6 +16,10 @@ struct FitHubApp: App {
         }
         // Debe configurarse en el arranque: iOS relanza la app en segundo plano al cruzar el perímetro del gym.
         GymMonitor.shared.configure(container: container)
+        let data = container
+        MainActor.assumeIsolated {
+            AddWaterIntent.handler = { ml in await WidgetBridge.addWater(ml, context: data.mainContext) }
+        }
         #if DEBUG
         if Demo.active {
             let c = container

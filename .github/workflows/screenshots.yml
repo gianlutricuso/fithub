@@ -5,6 +5,10 @@ on:
   push:
     branches: [preview]
   workflow_dispatch:
+    inputs:
+      solo:
+        description: "Solo las capturas cuyo nombre contenga esto (vacío = todas)"
+        default: ""
 
 permissions:
   contents: write
@@ -30,6 +34,8 @@ jobs:
           || { grep -E "error:|BUILD FAILED" build.log | head -80 > capturas/errores.txt; exit 1; }
 
       - name: Sacar capturas
+        env:
+          SOLO: ${{ inputs.solo }}
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
@@ -53,6 +59,7 @@ jobs:
 
           shot() {
             name=$1; shift
+            case "$name" in calentamiento|*"$SOLO"*) ;; *) return 0 ;; esac
             xcrun simctl terminate "$UDID" com.fithub.app || true
             xcrun simctl launch "$UDID" com.fithub.app -demo "$@"
             sleep 8
@@ -81,6 +88,9 @@ jobs:
           shot 18-peso -tab account -open weight
           shot 19-chat -tab today -sheet coach -open chat
           shot 20-historial -tab train -open history
+          shot 21-widgets -tab account -open widgets
+          shot 22-widgets-medio -tab account -open widgets2
+          shot 23-widgets-abajo -tab account -open widgets3
           for f in capturas/*.png; do sips -Z 1311 "$f" > /dev/null; done
 
       # Desde otra rama no se pisan las capturas publicadas: quedan para descargar.

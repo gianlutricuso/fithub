@@ -147,6 +147,12 @@ struct AddFoodView: View {
         .sheet(isPresented: $showBarcode) {
             BarcodeView { fill($0, $1, $2, $3, $4, $5) }
         }
+        .onAppear {
+            if Router.shared.openScanner {
+                Router.shared.openScanner = false
+                showBarcode = true
+            }
+        }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
             Task {
