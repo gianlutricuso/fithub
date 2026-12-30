@@ -31,7 +31,7 @@ jobs:
           xcodebuild -project FitHub.xcodeproj -scheme FitHub -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
-          || { grep -E "error:|BUILD FAILED" build.log | head -80 > capturas/errores.txt; exit 1; }
+          || { grep -E "error:|BUILD FAILED" build.log | sort -u | head -80 | tee capturas/errores.txt; exit 1; }
 
       - name: Sacar capturas
         env:
