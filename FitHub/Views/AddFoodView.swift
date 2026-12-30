@@ -10,7 +10,7 @@ struct SheetHeader<Leading: View, Trailing: View>: View {
 
     var body: some View {
         ZStack {
-            Text(title).font(.system(size: 17, weight: .bold))
+            Text(title).scaled(17, .bold)
             HStack {
                 leading()
                 Spacer()
@@ -34,6 +34,8 @@ extension View {
 }
 
 struct AddFoodView: View {
+    /// Día al que se suma; vacío = hoy.
+    var day: Date? = nil
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var profile = Profile.shared
@@ -61,9 +63,10 @@ struct AddFoodView: View {
     @State private var keep = false
     @State private var showAllSaved = false
     @State private var showBarcode = false
+    @State private var askDiscard = false
     @FocusState private var typing: Bool
 
-    private static let meals = ["Desayuno", "Almuerzo", "Merienda", "Cena", "Snack"]
+    static let meals = ["Desayuno", "Almuerzo", "Merienda", "Cena", "Snack"]
 
     private static func guessMeal() -> String {
         switch Calendar.current.component(.hour, from: .now) {
@@ -80,15 +83,20 @@ struct AddFoodView: View {
         hasKey && !loading && (image != nil || !text.trimmingCharacters(in: .whitespaces).isEmpty)
     }
     private var canSave: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && calories > 0 }
+    /// Hay algo que se perdería al cerrar.
+    private var dirty: Bool {
+        loading || image != nil || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || (showResult && (calories > 0 || !name.isEmpty))
+    }
     private var modelName: String { profile.model == ClaudeService.sonnetModel ? "Sonnet 5.5" : "Haiku 5.5" }
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetHeader(title: "Agregar comida") {
-                Button("Cancelar") { dismiss() }.font(.system(size: 16)).foregroundStyle(Theme.sub)
+            SheetHeader(title: day.map { "Agregar · \(Fmt.day($0))" } ?? "Agregar comida") {
+                Button("Cancelar") { if dirty { askDiscard = true } else { dismiss() } }.scaled(16).foregroundStyle(Theme.sub)
             } trailing: {
                 Button("Guardar") { save() }
-                    .font(.system(size: 16, weight: .bold))
+                    .scaled(16, .bold)
                     .foregroundStyle(canSave ? Theme.green : Theme.faint)
                     .disabled(!canSave)
             }
@@ -111,12 +119,12 @@ struct AddFoodView: View {
                     .disabled(loading)
 
                     Text(verbatim: hasKey ? "con Claude \(modelName)" : "Para analizar cargá tu API key de Claude en Cuenta.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.sub)
+                        .scaled(12).foregroundStyle(Theme.sub)
                         .multilineTextAlignment(.center)
                         .padding(.top, -6)
 
                     if let errorText {
-                        Text(errorText).font(.system(size: 13)).foregroundStyle(Theme.pink)
+                        Text(errorText).scaled(13).foregroundStyle(Theme.pink)
                     }
                     if loading {
                         VStack(spacing: 10) {
@@ -130,7 +138,7 @@ struct AddFoodView: View {
                         result.transition(.move(edge: .bottom).combined(with: .opacity))
                     } else if !loading {
                         Button("Completar a mano") { withAnimation(.spring) { showResult = true } }
-                            .font(.system(size: 14, weight: .semibold))
+                            .scaled(14, .semibold)
                             .foregroundStyle(Theme.sub)
                     }
                 }
@@ -141,6 +149,14 @@ struct AddFoodView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .foregroundStyle(Theme.text)
+        // Deslizar hacia abajo no cierra si hay algo cargado: se sale con Cancelar, que pregunta.
+        .interactiveDismissDisabled(dirty)
+        .confirmationDialog("¿Descartar esta comida?", isPresented: $askDiscard, titleVisibility: .visible) {
+            Button("Descartar", role: .destructive) { dismiss() }
+            Button("Seguir editando", role: .cancel) {}
+        } message: {
+            Text("Todavía no la guardaste.")
+        }
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker(image: $image).ignoresSafeArea()
         }
@@ -148,6 +164,10 @@ struct AddFoodView: View {
             BarcodeView { fill($0, $1, $2, $3, $4, $5) }
         }
         .onAppear {
+            if Demo.open == "discard" {
+                fill("Milanesa con puré", 350, 720, 38, 62, 34)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { askDiscard = true }
+            }
             if Router.shared.openScanner {
                 Router.shared.openScanner = false
                 showBarcode = true
@@ -175,9 +195,9 @@ struct AddFoodView: View {
                     Button { add(m) } label: {
                         HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(m.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                                Text(m.name).scaled(15, .semibold).lineLimit(1)
                                 Text(verbatim: "\(Int(m.calories)) kcal · P \(Int(m.protein)) · C \(Int(m.carbs)) · G \(Int(m.fat))")
-                                    .font(.system(size: 12)).foregroundStyle(Theme.sub).lineLimit(1)
+                                    .scaled(12).foregroundStyle(Theme.sub).lineLimit(1)
                             }
                             Spacer(minLength: 4)
                             Ic("plus", 20).foregroundStyle(Theme.green)
@@ -199,7 +219,7 @@ struct AddFoodView: View {
                 Button(showAllSaved ? "Ver menos" : "Ver todas (\(saved.all.count))") {
                     withAnimation(.spring) { showAllSaved.toggle() }
                 }
-                .font(.system(size: 13, weight: .semibold))
+                .scaled(13, .semibold)
                 .foregroundStyle(Theme.sub)
             }
         }
@@ -250,7 +270,7 @@ struct AddFoodView: View {
                 .frame(height: 200).frame(maxWidth: .infinity).clipped()
                 .overlay(alignment: .topTrailing) {
                     Button("Cambiar") { withAnimation { self.image = nil; photoItem = nil } }
-                        .font(.system(size: 13, weight: .semibold))
+                        .scaled(13, .semibold)
                         .foregroundStyle(Theme.text)
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .background(.ultraThinMaterial, in: Capsule())
@@ -266,9 +286,9 @@ struct AddFoodView: View {
                                                startPoint: .topLeading, endPoint: .bottomTrailing),
                                 in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .padding(.bottom, 10)
-                Text("Sacale una foto a tu comida").font(.system(size: 16, weight: .bold))
+                Text("Sacale una foto a tu comida").scaled(16, .bold)
                 Text("La IA reconoce el plato y estima las porciones")
-                    .font(.system(size: 13)).foregroundStyle(Theme.sub)
+                    .scaled(13).foregroundStyle(Theme.sub)
                     .multilineTextAlignment(.center)
                     .padding(.top, 3).padding(.bottom, 14)
                 HStack(spacing: 10) {
@@ -278,7 +298,7 @@ struct AddFoodView: View {
                     .buttonStyle(TintButtonStyle())
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         IconText(icon: "photo", text: "Galería", size: 18, bold: false)
-                            .font(.system(size: 16, weight: .semibold))
+                            .scaled(16, .semibold)
                             .foregroundStyle(Theme.text)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
@@ -297,7 +317,7 @@ struct AddFoodView: View {
     private var describeField: some View {
         TextField("Contale qué comiste o aclarale algo. Ej: fideos con tuco, porción grande, con queso rallado",
                   text: $text, axis: .vertical)
-            .font(.system(size: 15))
+            .scaled(15)
             .lineLimit(3...6)
             .focused($typing)
             .padding(.horizontal, 14).padding(.vertical, 13)
@@ -311,9 +331,9 @@ struct AddFoodView: View {
     private var result: some View {
         VStack(spacing: 12) {
             VStack(spacing: 6) {
-                Text(viaClaude ? "ESTIMACIÓN" : notes.isEmpty ? "A MANO" : "DEL PRODUCTO").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.sub)
+                Text(viaClaude ? "ESTIMACIÓN" : notes.isEmpty ? "A MANO" : "DEL PRODUCTO").scaled(12, .semibold).foregroundStyle(Theme.sub)
                 TextField("Nombre de la comida", text: $name, axis: .vertical)
-                    .font(.system(size: 18, weight: .bold))
+                    .scaled(18, .bold)
                     .multilineTextAlignment(.center)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     TextField("0", value: $calories, format: .number)
@@ -322,7 +342,7 @@ struct AddFoodView: View {
                         .fixedSize()
                     Text("kcal")
                 }
-                .font(.system(size: 46, weight: .heavy))
+                .scaled(46, .heavy)
                 .foregroundStyle(LinearGradient(colors: [Theme.amber, Theme.magenta], startPoint: .leading, endPoint: .trailing))
                 HStack(spacing: 8) {
                     macroBox("Proteína", $protein, Theme.pink)
@@ -341,20 +361,20 @@ struct AddFoodView: View {
                     ForEach(items.indices, id: \.self) { i in
                         HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(items[i].name).font(.system(size: 16, weight: .semibold))
+                                Text(items[i].name).scaled(16, .semibold)
                                 if let g = items[i].grams {
-                                    Text(verbatim: "\(Int(g)) g aprox.").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                                    Text(verbatim: "\(Int(g)) g aprox.").scaled(12).foregroundStyle(Theme.sub)
                                 }
                             }
                             Spacer()
                             TextField("0", value: itemBinding(i), format: .number)
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
-                                .font(.system(size: 15, weight: .semibold))
+                                .scaled(15, .semibold)
                                 .padding(.horizontal, 9).padding(.vertical, 7)
                                 .frame(width: 78)
                                 .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            Text("kcal").font(.system(size: 13)).foregroundStyle(Theme.sub)
+                            Text("kcal").scaled(13).foregroundStyle(Theme.sub)
                         }
                         .padding(.vertical, 11)
                         if i < items.count - 1 { Hairline() }
@@ -368,9 +388,9 @@ struct AddFoodView: View {
                 HStack(alignment: .top, spacing: 10) {
                     Ic("sparkle", 18).foregroundStyle(Theme.pink)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(notes).font(.system(size: 13)).foregroundStyle(Theme.sub).lineSpacing(3)
+                        Text(notes).scaled(13).foregroundStyle(Theme.sub).lineSpacing(3)
                         if let c = analysis?.confidence {
-                            Text(verbatim: "Confianza: \(c).").font(.system(size: 13, weight: .bold))
+                            Text(verbatim: "Confianza: \(c).").scaled(13, .bold)
                         }
                     }
                     Spacer(minLength: 0)
@@ -400,9 +420,9 @@ struct AddFoodView: View {
                     .fixedSize()
                 Text("g")
             }
-            .font(.system(size: 17, weight: .heavy))
+            .scaled(17, .heavy)
             .foregroundStyle(color)
-            Text(title).font(.system(size: 11)).foregroundStyle(Theme.sub)
+            Text(title).scaled(11).foregroundStyle(Theme.sub)
         }
         .padding(8)
         .frame(maxWidth: .infinity)
@@ -461,6 +481,7 @@ struct AddFoodView: View {
     @MainActor
     private func save() {
         let entry = FoodEntry(
+            date: FoodLogic.date(meal: meal, day: day, now: .now, calendar: .current),
             name: name.trimmingCharacters(in: .whitespaces), meal: meal, calories: calories,
             protein: protein, carbs: carbs, fat: fat, notes: notes, viaClaude: viaClaude,
             imageData: image?.resizedJPEG(maxSide: 600, quality: 0.6)
@@ -472,7 +493,7 @@ struct AddFoodView: View {
         }
         WidgetBridge.refresh(context: context)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        Router.shared.show(Toast(icon: "check", text: "Sumaste \(Int(calories)) kcal · \(meal)"))
+        Router.shared.show(Toast(icon: "check", text: "Sumaste \(Int(calories)) kcal · \(meal)\(day.map { " · \(Fmt.day($0))" } ?? "")"))
         dismiss()
     }
 }

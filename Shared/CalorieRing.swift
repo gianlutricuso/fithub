@@ -28,6 +28,8 @@ enum Theme {
     static let text = Color(hex: 0xf5f5f7)
     static let sub = Color(hex: 0xebebf5, alpha: 0.55)
     static let faint = Color(hex: 0xebebf5, alpha: 0.28)
+    /// Pestañas sin elegir: se lee sobre el vidrio de la barra.
+    static let tab = Color(hex: 0xebebf5, alpha: 0.78)
     static let line = Color.white.opacity(0.09)
     static let ai = LinearGradient(stops: [.init(color: orange, location: 0), .init(color: magenta, location: 0.55),
                                            .init(color: purple, location: 1)],

@@ -45,6 +45,12 @@ struct WeightView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { dismiss() } } }
         }
         .foregroundStyle(Theme.text)
+        .modifier(ToastHost())
+        .onAppear {
+            if Demo.open == "undo", let e = entries.first {
+                Trash.remove([e], copies: [e.copy], text: "Peso eliminado", in: context) { syncProfile() }
+            }
+        }
     }
 
     private var entryCard: some View {
@@ -55,12 +61,12 @@ struct WeightView: View {
                     TextField("0", value: $kg, format: .number.precision(.fractionLength(0...1)))
                         .keyboardType(.decimalPad).focused($typing)
                         .multilineTextAlignment(.center).fixedSize()
-                        .font(.system(size: 44, weight: .heavy).monospacedDigit())
-                    Text("kg").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.sub)
+                        .scaled(44, .heavy, digits: true)
+                    Text("kg").scaled(18, .semibold).foregroundStyle(Theme.sub)
                 }
                 step("+", 0.1)
             }
-            DatePicker("Fecha", selection: $date, in: ...Date.now, displayedComponents: .date).font(.system(size: 15))
+            DatePicker("Fecha", selection: $date, in: ...Date.now, displayedComponents: .date).scaled(15)
             Button("Guardar peso") { save() }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!(30...300).contains(kg))
@@ -70,20 +76,21 @@ struct WeightView: View {
 
     private func step(_ label: String, _ delta: Double) -> some View {
         Button { kg = ((kg + delta) * 10).rounded() / 10 } label: {
-            Text(label).font(.system(size: 26)).frame(width: 46, height: 46).background(GlassSurface(radius: 23))
+            Text(label).scaled(26).frame(width: 46, height: 46).background(GlassSurface(radius: 23))
         }
         .buttonStyle(PressStyle())
         .buttonRepeatBehavior(.enabled)
+        .accessibilityLabel(delta < 0 ? "Bajar 100 gramos" : "Subir 100 gramos")
     }
 
     private var chartCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Evolución").font(.system(size: 16, weight: .bold))
+                Text("Evolución").scaled(16, .bold)
                 Spacer()
                 if let w = WeightTrend.kgPerWeek(recent) {
                     Text(verbatim: String(format: "%+.1f kg por semana", w))
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.green)
+                        .scaled(13, .semibold).foregroundStyle(Theme.green)
                 }
             }
             Chart(entries) { e in
@@ -98,20 +105,20 @@ struct WeightView: View {
 
     @ViewBuilder private var expenditureCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Tu gasto real").font(.system(size: 16, weight: .bold))
+            Text("Tu gasto real").scaled(16, .bold)
             if let real = WeightTrend.realExpenditure(points: recent, dailyKcal: dailyKcal) {
                 let plan = p.plan(tdee: real)
                 Text(verbatim: "Según lo que comiste y cómo cambió tu peso, gastás unas \(Int((real / 10).rounded() * 10)) kcal por día. Para tu objetivo te corresponden \(Int(plan.kcal)) kcal (hoy tenés \(Int(p.plan.kcal))).")
-                    .font(.system(size: 14)).foregroundStyle(Theme.sub)
+                    .scaled(14).foregroundStyle(Theme.sub)
                 Button("Usar \(Int(plan.kcal)) kcal como meta") {
                     p.use(plan)
                     WidgetBridge.refresh(context: context)
                 }
                 .buttonStyle(TintButtonStyle(color: Theme.green))
-                Text("Es una estimación: vale si cargaste casi todo lo que comiste.").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                Text("Es una estimación: vale si cargaste casi todo lo que comiste.").scaled(12).foregroundStyle(Theme.sub)
             } else {
                 Text("Con dos semanas de peso (4 registros o más) y 10 días de comidas cargadas calculo cuánto gastás de verdad y ajusto tu meta.")
-                    .font(.system(size: 14)).foregroundStyle(Theme.sub)
+                    .scaled(14).foregroundStyle(Theme.sub)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -122,13 +129,20 @@ struct WeightView: View {
         VStack(spacing: 0) {
             ForEach(entries.prefix(60)) { e in
                 HStack {
-                    Text(Fmt.day(e.date)).font(.system(size: 15))
+                    Text(Fmt.day(e.date)).scaled(15)
                     Spacer()
-                    Text(verbatim: "\(e.kg.formatted()) kg").font(.system(size: 15, weight: .bold).monospacedDigit())
-                    Button("Borrar") { context.delete(e); try? context.save(); syncProfile() }
-                        .font(.system(size: 13)).foregroundStyle(Theme.pink)
+                    Text(verbatim: "\(e.kg.formatted()) kg").scaled(15, .bold, digits: true)
+                    Button {
+                        Trash.remove([e], copies: [e.copy], text: "Peso eliminado", in: context) { syncProfile() }
+                    } label: {
+                        Text("Borrar").scaled(13).foregroundStyle(Theme.pink)
+                            .padding(.leading, 18)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: "Borrar el peso de \(Fmt.day(e.date))"))
                 }
-                .padding(.vertical, 10)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 4)

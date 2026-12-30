@@ -77,7 +77,7 @@ struct SegmentChips: View {
         } label: {
             HStack(spacing: 6) {
                 Circle().fill(color).frame(width: 8, height: 8)
-                Text(title).font(.system(size: 13, weight: .semibold).monospacedDigit())
+                Text(title).scaled(13, .semibold, digits: true)
             }
             .foregroundStyle(on ? Theme.text : Theme.sub)
             .padding(.horizontal, 12).padding(.vertical, 9)
@@ -118,7 +118,7 @@ struct SpeedCard: View {
             chart
             Text(current == nil ? "Tocá un tramo del recorrido para ver su velocidad."
                                 : "Deslizá el dedo por el gráfico para ver cada momento.")
-                .font(.system(size: 12)).foregroundStyle(Theme.sub)
+                .scaled(12).foregroundStyle(Theme.sub)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glass()
@@ -129,17 +129,17 @@ struct SpeedCard: View {
             if let s = current {
                 IconChip(icon: s.mode.icon, color: s.mode.color, size: 38)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(s.mode.title).font(.system(size: 16, weight: .bold))
+                    Text(s.mode.title).scaled(16, .bold)
                     Text(verbatim: "Tramo \(s.id + 1) de \(segments.count) · desde el minuto \(Int(s.start / 60))")
-                        .font(.system(size: 12)).foregroundStyle(Theme.sub)
+                        .scaled(12).foregroundStyle(Theme.sub)
                 }
             } else {
-                Text("Velocidad").font(.system(size: 16, weight: .bold))
+                Text("Velocidad").scaled(16, .bold)
             }
             Spacer()
             if let p = pointed {
                 Text(verbatim: "\(CountingText.format(p.sample.kmh, decimals: 1, grouped: false)) km/h")
-                    .font(.system(size: 15, weight: .bold).monospacedDigit())
+                    .scaled(15, .bold, digits: true)
                     .foregroundStyle(p.mode.color)
             }
         }
@@ -178,8 +178,8 @@ struct SpeedCard: View {
 
     private func number(_ value: String, _ label: String) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(.system(size: 19, weight: .bold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.system(size: 11)).foregroundStyle(Theme.sub)
+            Text(value).scaled(19, .bold, digits: true).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).scaled(11).foregroundStyle(Theme.sub)
         }
         .frame(maxWidth: .infinity)
     }

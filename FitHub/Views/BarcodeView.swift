@@ -19,7 +19,7 @@ struct BarcodeView: View {
                 VStack(spacing: 14) {
                     if let product { result(product) } else { scanner }
                     if let message {
-                        Text(message).font(.system(size: 14)).foregroundStyle(Theme.orange).multilineTextAlignment(.center)
+                        Text(message).scaled(14).foregroundStyle(Theme.orange).multilineTextAlignment(.center)
                     }
                 }
                 .padding(16)
@@ -37,19 +37,19 @@ struct BarcodeView: View {
     @ViewBuilder private var scanner: some View {
         if denied {
             Text("Falta el permiso de la cámara. Activalo en Ajustes o escribí el número.")
-                .font(.system(size: 14)).foregroundStyle(Theme.sub).multilineTextAlignment(.center).glass()
+                .scaled(14).foregroundStyle(Theme.sub).multilineTextAlignment(.center).glass()
         } else {
             ScannerCamera { code in if !loading { look(code) } }
                 .frame(height: 260)
                 .mapFrame()
                 .overlay { if loading { ProgressView().controlSize(.large) } }
-            Text("Apuntá al código de barras del paquete").font(.system(size: 14)).foregroundStyle(Theme.sub)
+            Text("Apuntá al código de barras del paquete").scaled(14).foregroundStyle(Theme.sub)
         }
         HStack(spacing: 10) {
             TextField("O escribí el número", text: $typed).keyboardType(.numberPad)
                 .padding(12).background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             Button("Buscar") { look(typed) }
-                .font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.green)
+                .scaled(15, .bold).foregroundStyle(Theme.green)
                 .disabled(loading || typed.filter(\.isNumber).count < 8)
         }
     }
@@ -57,29 +57,29 @@ struct BarcodeView: View {
     private func result(_ p: Product) -> some View {
         let a = p.amounts(grams: grams)
         return VStack(spacing: 14) {
-            Text(p.name).font(.system(size: 18, weight: .bold)).multilineTextAlignment(.center)
+            Text(p.name).scaled(18, .bold).multilineTextAlignment(.center)
             HStack {
                 Text("Cantidad")
                 Spacer()
                 TextField("0", value: $grams, format: .number).keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing).frame(width: 80).font(.system(size: 20, weight: .bold))
+                    .multilineTextAlignment(.trailing).frame(width: 80).scaled(20, .bold)
                 Text("g o ml").foregroundStyle(Theme.sub)
             }
             if let s = p.serving {
                 Button("Una porción (\(s.formatted()) g)") { grams = s }.buttonStyle(TintButtonStyle())
             }
-            Text(verbatim: "\(Int(a.kcal)) kcal").font(.system(size: 40, weight: .heavy))
+            Text(verbatim: "\(Int(a.kcal)) kcal").scaled(40, .heavy)
             Text(verbatim: "Proteína \(Int(a.protein)) g · Carbos \(Int(a.carbs)) g · Grasas \(Int(a.fat)) g")
-                .font(.system(size: 14)).foregroundStyle(Theme.sub)
+                .scaled(14).foregroundStyle(Theme.sub)
             Button("Usar estos valores") {
                 use(p.name, grams, a.kcal, a.protein, a.carbs, a.fat)
                 dismiss()
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(grams <= 0)
-            Button("Escanear otro") { product = nil }.font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.sub)
+            Button("Escanear otro") { product = nil }.scaled(14, .semibold).foregroundStyle(Theme.sub)
             Text("Datos de Open Food Facts, cargados por usuarios. Comparalos con la etiqueta.")
-                .font(.system(size: 12)).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
+                .scaled(12).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
         }
         .glass()
     }

@@ -74,7 +74,7 @@ struct AccountView: View {
                     SectionLabel("Detección automática")
                     SettingRow(icon: "walk", color: Theme.green, chip: true, title: "Caminatas y salidas",
                                detail: "Sin contar auto ni colectivo") {
-                        Toggle("", isOn: $autoDetect).labelsHidden().tint(Theme.green)
+                        Toggle("Caminatas y salidas", isOn: $autoDetect).labelsHidden().tint(Theme.green)
                     }
                     .glass()
 
@@ -93,7 +93,7 @@ struct AccountView: View {
                         } label: { Text("Abrir Ajustes de iOS") }
                         .buttonStyle(TintButtonStyle())
                         Text(widgets.text)
-                            .font(.system(size: 12))
+                            .scaled(12)
                             .multilineTextAlignment(.center)
                             .foregroundStyle(widgets.ok ? Theme.sub : Theme.orange)
                     }
@@ -101,7 +101,7 @@ struct AccountView: View {
 
                     HStack(spacing: 8) {
                         AppLogo(size: 22)
-                        Text("FitHub").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.sub)
+                        Text("FitHub").scaled(13, .semibold).foregroundStyle(Theme.sub)
                     }
                     .padding(.top, 8)
                 }
@@ -118,7 +118,7 @@ struct AccountView: View {
             }
             .onAppear {
                 apiKey = Keychain.get(ClaudeService.keyName) ?? ""
-                if Demo.open == "weight" { showWeight = true }
+                if Demo.open == "weight" || Demo.open == "undo" { showWeight = true }
                 if Demo.open?.hasPrefix("widgets") == true { showWidgets = true }
             }
         }
@@ -134,9 +134,9 @@ struct AccountView: View {
             Avatar(size: 64)
             VStack(alignment: .leading, spacing: 3) {
                 TextField("Tu nombre", text: $p.name)
-                    .font(.system(size: 19, weight: .bold))
+                    .scaled(19, .bold)
                 Text(verbatim: "\(p.isMale ? "Hombre" : "Mujer") · \(p.age) años · \(p.height) cm · \(p.weight.formatted()) kg")
-                    .font(.system(size: 13)).foregroundStyle(Theme.sub)
+                    .scaled(13).foregroundStyle(Theme.sub)
             }
         }
         .glass()
@@ -166,8 +166,8 @@ struct AccountView: View {
             SettingRow(icon: "scale", title: "Peso") {
                 Button { showWeight = true } label: {
                     HStack(spacing: 6) {
-                        Text(verbatim: "\(p.weight.formatted()) kg").font(.system(size: 15, weight: .semibold))
-                        Text("Registrar").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.green)
+                        Text(verbatim: "\(p.weight.formatted()) kg").scaled(15, .semibold)
+                        Text("Registrar").scaled(13, .semibold).foregroundStyle(Theme.green)
                         Ic("chev", 14).foregroundStyle(Theme.faint)
                     }
                 }
@@ -185,10 +185,10 @@ struct AccountView: View {
         let c = p.computed
         return VStack(alignment: .leading, spacing: 12) {
             Text(p.manual ? "PERSONALIZADO" : "CALCULADO PARA VOS")
-                .font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.sub)
+                .scaled(12, .semibold).foregroundStyle(Theme.sub)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                AnimatedNumber(value: plan.kcal).font(.system(size: 40, weight: .heavy))
-                Text("kcal/día").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.sub)
+                AnimatedNumber(value: plan.kcal).scaled(40, .heavy)
+                Text("kcal/día").scaled(17, .semibold).foregroundStyle(Theme.sub)
             }
             HStack(spacing: 10) {
                 planMacro("Proteína", plan.protein, Theme.pink)
@@ -197,11 +197,11 @@ struct AccountView: View {
             }
             if !p.manual {
                 Text(verbatim: "Metabolismo basal \(Int(c.bmr)) kcal · Gasto total \(Int(c.tdee)) kcal · \(p.goal.detail.lowercased()) · proteína \(String(format: "%.1f", p.goal.proteinPerKg)) g por kg")
-                    .font(.system(size: 12)).foregroundStyle(Theme.sub).fixedSize(horizontal: false, vertical: true)
+                    .scaled(12).foregroundStyle(Theme.sub).fixedSize(horizontal: false, vertical: true)
             }
             Hairline()
             SettingRow(title: "Editar a mano", detail: "Poné tus propias metas") {
-                Toggle("", isOn: Binding(get: { p.manual }, set: { on in
+                Toggle("Editar a mano", isOn: Binding(get: { p.manual }, set: { on in
                     withAnimation(spring) { if on { p.startManual() } else { p.manual = false } }
                     changed()
                 }))
@@ -249,9 +249,9 @@ struct AccountView: View {
                 AnimatedNumber(value: v)
                 Text(" g")
             }
-            .font(.system(size: 20, weight: .heavy))
+            .scaled(20, .heavy)
             .foregroundStyle(color)
-            Text(name).font(.system(size: 11)).foregroundStyle(Theme.sub)
+            Text(name).scaled(11).foregroundStyle(Theme.sub)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
@@ -279,7 +279,7 @@ struct AccountView: View {
                     .autocorrectionDisabled()
                 if connected {
                     IconText(icon: "check", text: "Conectada", size: 16)
-                        .font(.system(size: 13, weight: .semibold))
+                        .scaled(13, .semibold)
                         .foregroundStyle(Theme.green)
                 }
             }
@@ -310,10 +310,10 @@ struct AccountView: View {
                 .disabled(testing)
             }
             if let keyStatus {
-                Text(keyStatus).font(.system(size: 13)).foregroundStyle(Theme.sub)
+                Text(keyStatus).scaled(13).foregroundStyle(Theme.sub)
             }
             Text("Conseguí tu clave en console.anthropic.com. Se guarda cifrada en el iPhone y solo se envía a Anthropic. Cada análisis usa créditos de tu cuenta.")
-                .font(.system(size: 12)).foregroundStyle(Theme.sub)
+                .scaled(12).foregroundStyle(Theme.sub)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .glass(padding: 8)
@@ -336,20 +336,20 @@ struct NotificationSettingsCard: View {
                 VStack(spacing: 4) {
                     ForEach(Meal.allCases) { m in
                         HStack {
-                            Text(m.rawValue).font(.system(size: 14))
+                            Text(m.rawValue).scaled(14)
                             Spacer()
-                            DatePicker("", selection: timeBinding(m), displayedComponents: .hourAndMinute)
+                            DatePicker(m.rawValue, selection: timeBinding(m), displayedComponents: .hourAndMinute)
                                 .labelsHidden()
                         }
                         .padding(.leading, 48)
                     }
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("Solo si todavía no la cargaste").font(.system(size: 15))
-                            Text("Si ya la subiste, no te aviso").font(.system(size: 11)).foregroundStyle(Theme.sub)
+                            Text("Solo si todavía no la cargaste").scaled(15)
+                            Text("Si ya la subiste, no te aviso").scaled(11).foregroundStyle(Theme.sub)
                         }
                         Spacer()
-                        Toggle("", isOn: bind($p.onlyIfMissing)).labelsHidden().tint(Theme.green)
+                        Toggle("Solo si todavía no la cargaste", isOn: bind($p.onlyIfMissing)).labelsHidden().tint(Theme.green)
                     }
                     .padding(.leading, 48)
                     .padding(.top, 4)
@@ -361,7 +361,7 @@ struct NotificationSettingsCard: View {
             row("drop", Theme.blue, "Agua", "De 10 a 22 h", test: "water", isOn: $p.remindWater)
             if p.remindWater {
                 HStack {
-                    Text("Cada").font(.system(size: 15))
+                    Text("Cada").scaled(15)
                     Spacer()
                     ValueStepper(text: p.waterEvery == 1 ? "1 hora" : "\(p.waterEvery) horas",
                                  minus: { p.waterEvery = max(1, p.waterEvery - 1); update() },
@@ -388,15 +388,16 @@ struct NotificationSettingsCard: View {
             HStack(spacing: 8) {
                 if isOn.wrappedValue {
                     Button("Probar") { runTest(test) }
-                        .font(.system(size: 12, weight: .semibold))
+                        .scaled(12, .semibold)
                         .lineLimit(1)
                         .fixedSize()
                         .foregroundStyle(Theme.sub)
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         .background(.white.opacity(0.08), in: Capsule())
                         .buttonStyle(PressStyle())
+                        .accessibilityLabel(Text(verbatim: "Probar aviso de \(title)"))
                 }
-                Toggle("", isOn: bind(isOn)).labelsHidden().tint(Theme.green)
+                Toggle(title, isOn: bind(isOn)).labelsHidden().tint(Theme.green)
             }
         }
     }

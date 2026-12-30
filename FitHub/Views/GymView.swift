@@ -25,7 +25,7 @@ struct GymView: View {
                     ScreenHeader(kicker: active ? "Detección automática activa" : "Configurá tu gimnasio",
                                  title: "Gimnasio",
                                  kickerColor: active ? Theme.purple : Theme.sub,
-                                 trailing: AnyView(RoundGlassButton(icon: "plus", bold: true) { showManual = true }))
+                                 trailing: AnyView(RoundGlassButton(icon: "plus", label: "Agregar visita", bold: true) { showManual = true }))
                         .rise(0)
 
                     reviewBanner.rise(1)
@@ -69,7 +69,7 @@ struct GymView: View {
                 HStack(spacing: 10) {
                     Ic("target", 18, bold: true).foregroundStyle(Theme.orange)
                     Text("No detecté tu salida del \(Fmt.day(v.arrival)). Tocá para corregir la hora.")
-                        .font(.system(size: 14, weight: .semibold)).multilineTextAlignment(.leading)
+                        .scaled(14, .semibold).multilineTextAlignment(.leading)
                     Spacer()
                 }
                 .glass(border: Theme.orange.opacity(0.5))
@@ -81,13 +81,13 @@ struct GymView: View {
     @ViewBuilder private var statusCard: some View {
         if let start = gym.openVisitStart {
             VStack(spacing: 4) {
-                Text("ENTRENANDO AHORA").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.purple)
+                Text("ENTRENANDO AHORA").scaled(13, .semibold).foregroundStyle(Theme.purple)
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
                     Text(Fmt.minutes(Date().timeIntervalSince(start) / 60))
-                        .font(.system(size: 52, weight: .heavy).monospacedDigit())
+                        .scaled(52, .heavy, digits: true)
                         .tracking(-0.5)
                 }
-                Text(verbatim: "Llegaste a las \(Fmt.clock(start))").font(.system(size: 13)).foregroundStyle(Theme.sub)
+                Text(verbatim: "Llegaste a las \(Fmt.clock(start))").scaled(13).foregroundStyle(Theme.sub)
                     .padding(.bottom, 10)
                 Button { withAnimation { gym.checkOut(automatic: false) } } label: {
                     IconText(icon: "check", text: "Terminé de entrenar")
@@ -96,7 +96,7 @@ struct GymView: View {
                 Button("Corregir hora de llegada") {
                     editing = visits.first(where: { $0.departure == nil })
                 }
-                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.sub)
+                .scaled(13, .semibold).foregroundStyle(Theme.sub)
                 .padding(.top, 4)
             }
             .glass(border: Theme.purple.opacity(0.4))
@@ -104,9 +104,9 @@ struct GymView: View {
             HStack(spacing: 12) {
                 IconChip(icon: "dumbbell", color: Theme.sub, iconSize: 22, fill: .white.opacity(0.07))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("No estás en el gimnasio").font(.system(size: 16, weight: .semibold))
+                    Text("No estás en el gimnasio").scaled(16, .semibold)
                     Text(active ? "Te aviso cuando llegues" : "Podés marcar la llegada a mano")
-                        .font(.system(size: 13)).foregroundStyle(Theme.sub)
+                        .scaled(13).foregroundStyle(Theme.sub)
                 }
                 Spacer()
             }
@@ -128,31 +128,32 @@ struct GymView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(configured ? gym.gymName : "Todavía sin ubicación")
-                            .font(.system(size: 16, weight: .bold))
+                            .scaled(16, .bold)
                         Text(verbatim: "Radio de detección · \(Int(gym.radius)) m")
-                            .font(.system(size: 13)).foregroundStyle(Theme.sub)
+                            .scaled(13).foregroundStyle(Theme.sub)
                     }
                     Spacer()
                     if configured {
                         Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showConfig.toggle() } } label: {
                             Ic(active ? "check" : "target", 20, bold: true)
                                 .foregroundStyle(active ? Theme.green : Theme.orange)
-                                .frame(width: 36, height: 36)
+                                .frame(width: 44, height: 44)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(PressStyle())
+                        .accessibilityLabel(showConfig ? "Cerrar configuración del gimnasio" : "Configurar el gimnasio")
                     }
                 }
 
                 if !configured {
                     Text("Estando dentro del gimnasio, guardá su ubicación. Después la app detecta sola cuándo llegás y cuándo te vas.")
-                        .font(.system(size: 13)).foregroundStyle(Theme.sub)
+                        .scaled(13).foregroundStyle(Theme.sub)
                     Button { gym.setGymHere() } label: { IconText(icon: "pin", text: "Usar mi ubicación actual") }
                         .buttonStyle(PrimaryButtonStyle())
                 } else {
                     if !active {
                         Text("Falta el permiso de ubicación «Siempre» para detectarlo solo.")
-                            .font(.system(size: 13)).foregroundStyle(Theme.orange)
+                            .scaled(13).foregroundStyle(Theme.orange)
                         Button("Activar detección automática") { gym.enableAutoDetection() }
                             .buttonStyle(TintButtonStyle(color: Theme.green))
                         Button("Abrir Ajustes de iOS") {
@@ -185,7 +186,7 @@ struct GymView: View {
             .allowsHitTesting(false)
 
             TextField("Nombre del gimnasio", text: $gym.gymName)
-                .font(.system(size: 16, weight: .semibold))
+                .scaled(16, .semibold)
                 .padding(12)
                 .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .onChange(of: gym.gymName) { _, _ in gym.saveName() }
@@ -205,8 +206,8 @@ struct GymView: View {
 
     private func weekCell(_ value: String, _ label: String) -> some View {
         VStack(spacing: 3) {
-            Text(value).font(.system(size: 22, weight: .heavy).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.system(size: 12)).foregroundStyle(Theme.sub)
+            Text(value).scaled(22, .heavy, digits: true).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).scaled(12).foregroundStyle(Theme.sub)
         }
         .frame(maxWidth: .infinity)
     }
@@ -215,35 +216,33 @@ struct GymView: View {
         let list = Array(visits.prefix(20))
         return VStack(spacing: 0) {
             if list.isEmpty {
-                Text("Todavía no hay visitas registradas.").font(.system(size: 14)).foregroundStyle(Theme.sub)
+                Text("Todavía no hay visitas registradas.").scaled(14).foregroundStyle(Theme.sub)
                     .frame(maxWidth: .infinity).padding(.vertical, 14)
             }
             ForEach(list) { v in
-                HStack(spacing: 12) {
+                Button { editing = v } label: { HStack(spacing: 12) {
                     IconChip(icon: v.automatic ? "pin" : "clock", color: Theme.purple)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(Fmt.day(v.arrival)).font(.system(size: 16, weight: .semibold))
+                        Text(Fmt.day(v.arrival)).scaled(16, .semibold)
                         Text(verbatim: "\(Fmt.clock(v.arrival)) – \(v.departure.map { Fmt.clock($0) } ?? "en curso")")
-                            .font(.system(size: 13)).foregroundStyle(Theme.sub)
+                            .scaled(13).foregroundStyle(Theme.sub)
                     }
                     Spacer()
                     if v.needsReview {
-                        Text("Revisar").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.orange)
+                        Text("Revisar").scaled(11, .bold).foregroundStyle(Theme.orange)
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(Theme.orange.opacity(0.15), in: Capsule())
                     }
-                    Text(verbatim: "\(Int(v.minutes.rounded())) min").font(.system(size: 16, weight: .bold).monospacedDigit())
+                    Text(verbatim: "\(Int(v.minutes.rounded())) min").scaled(16, .bold, digits: true)
                 }
                 .padding(.vertical, 11)
                 .contentShape(Rectangle())
-                .onTapGesture { editing = v }
+                } }
+                .buttonStyle(.plain)
                 .contextMenu {
                     Button("Editar horas") { editing = v }
                     Button("Eliminar", role: .destructive) {
-                        context.delete(v)
-                        try? context.save()
-                        gym.visitChanged()
-                        WidgetBridge.refresh(context: context)
+                        v.moveToTrash(context)
                     }
                 }
                 if v.id != list.last?.id { Hairline() }
@@ -251,6 +250,16 @@ struct GymView: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 4)
         .glass(padding: 0)
+    }
+}
+
+extension GymVisit {
+    @MainActor
+    func moveToTrash(_ context: ModelContext) {
+        Trash.remove([self], copies: [copy], text: "Visita eliminada", in: context) {
+            GymMonitor.shared.visitChanged()
+            WidgetBridge.refresh(context: context)
+        }
     }
 }
 
@@ -285,8 +294,8 @@ struct VisitEditView: View {
                 }
                 Section {
                     Button("Eliminar visita", role: .destructive) {
-                        context.delete(visit)
-                        finish()
+                        dismiss()
+                        visit.moveToTrash(context)
                     }
                 }
             }

@@ -32,7 +32,7 @@ struct WorkoutDetailView: View {
                     .glass()
                 }
 
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                TileGrid {
                     StatTile(icon: "route", title: "Distancia",
                              value: workout.distanceMeters / 1000, unit: "km", decimals: 2, color: Theme.green)
                     textTile("clock", "Tiempo", Fmt.duration(workout.movingSeconds), "", Theme.blue)
@@ -46,7 +46,7 @@ struct WorkoutDetailView: View {
 
                 if workout.estimatedDistance {
                     Text("La distancia es estimada: el iPhone no la mide en bici sin GPS. Podés corregirla.")
-                        .font(.system(size: 13)).foregroundStyle(Theme.orange).multilineTextAlignment(.center)
+                        .scaled(13).foregroundStyle(Theme.orange).multilineTextAlignment(.center)
                 }
 
                 Button("Corregir actividad") { editing = true }
@@ -54,10 +54,14 @@ struct WorkoutDetailView: View {
 
                 if !isSummary {
                     Button(role: .destructive) {
-                        context.delete(workout)
-                        try? context.save()
-                        WidgetBridge.refresh(context: context)
                         dismiss()
+                        // Se borra cuando la pantalla ya se cerró: mientras tanto todavía lee sus datos.
+                        let (ctx, old) = (context, workout)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                            Trash.remove([old], copies: [old.copy], text: "Entrenamiento eliminado", in: ctx) {
+                                WidgetBridge.refresh(context: ctx)
+                            }
+                        }
                     } label: {
                         Text("Eliminar entrenamiento")
                     }

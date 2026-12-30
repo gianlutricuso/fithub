@@ -17,7 +17,7 @@ struct CloudCard: View {
             if let mail = backup.email { signedIn(mail) } else { signedOut }
             if let message = backup.message {
                 Text(message)
-                    .font(.system(size: 13)).foregroundStyle(Theme.orange)
+                    .scaled(13).foregroundStyle(Theme.orange)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -41,7 +41,7 @@ struct CloudCard: View {
 
     @ViewBuilder private var signedOut: some View {
         Text("Guardá tus datos en la nube para no perderlos si borrás la app o cambiás de iPhone.")
-            .font(.system(size: 13)).foregroundStyle(Theme.sub)
+            .scaled(13).foregroundStyle(Theme.sub)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
         field {
@@ -60,7 +60,7 @@ struct CloudCard: View {
             Button("Crear cuenta") { submit(create: true) }.buttonStyle(PrimaryButtonStyle())
         }
         Text("Anotá la contraseña: si la olvidás no se puede recuperar.")
-            .font(.system(size: 12)).foregroundStyle(Theme.faint)
+            .scaled(12).foregroundStyle(Theme.sub)
     }
 
     @ViewBuilder private func signedIn(_ mail: String) -> some View {
@@ -72,7 +72,7 @@ struct CloudCard: View {
         }
         .buttonStyle(TintButtonStyle(color: Theme.green))
         Text("Widgets: agregá el de calorías en la pantalla de inicio y escribí acá el código que muestra.")
-            .font(.system(size: 13)).foregroundStyle(Theme.sub)
+            .scaled(13).foregroundStyle(Theme.sub)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
         field {
@@ -95,7 +95,7 @@ struct CloudCard: View {
                 .buttonStyle(TintButtonStyle(color: Theme.pink))
         }
         Text("Se guarda solo al salir de la app. Las fotos de comida quedan solo en el iPhone.")
-            .font(.system(size: 12)).foregroundStyle(Theme.faint)
+            .scaled(12).foregroundStyle(Theme.sub)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -115,7 +115,7 @@ struct CloudCard: View {
 
     private func field<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
-            .font(.system(size: 16))
+            .scaled(16)
             .padding(.horizontal, 14).padding(.vertical, 13)
             .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }

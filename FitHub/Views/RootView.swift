@@ -29,16 +29,11 @@ struct RootView: View {
                 .ignoresSafeArea(.container, edges: .bottom)
                 .ignoresSafeArea(.keyboard)
         }
-        .overlay(alignment: .top) {
-            if let t = router.toast {
-                ToastView(toast: t)
-                    .padding(.top, 4)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .animation(.spring(response: 0.45, dampingFraction: 0.8), value: router.toast)
-        .sheet(isPresented: $router.showAddFood) { AddFoodView() }
+        .modifier(ToastHost())
+        .sheet(isPresented: $router.showAddFood, onDismiss: { router.foodDay = nil }) { AddFoodView(day: router.foodDay) }
         .sheet(isPresented: $router.showCoach) { CoachView() }
+        // La letra sigue el tamaño elegido en iOS hasta donde el diseño aguanta sin cortarse.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .onOpenURL { url in router.handle(url.host ?? "") }
         .task {
             if Demo.active { return }
@@ -95,10 +90,10 @@ struct GlassTabBar: View {
                 } label: {
                     VStack(spacing: 3) {
                         Ic(t.icon, 22)
-                            .foregroundStyle(tab == t ? Theme.green : Theme.faint)
+                            .foregroundStyle(tab == t ? Theme.green : Theme.tab)
                         Text(t.title)
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(tab == t ? Theme.text : Theme.faint)
+                            .scaled(10, .semibold)
+                            .foregroundStyle(tab == t ? Theme.text : Theme.tab)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background {
@@ -111,8 +106,17 @@ struct GlassTabBar: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle())
+                .accessibilityAddTraits(tab == t ? .isSelected : [])
+                // Manteniendo apretado se ve en grande, como en las barras de iOS.
+                .accessibilityShowsLargeContentViewer {
+                    Image("ic_\(t.icon)").renderingMode(.template)
+                    Text(t.title)
+                }
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isTabBar)
         .padding(6)
         .frame(height: 68)
         .background(GlassSurface(radius: 34))

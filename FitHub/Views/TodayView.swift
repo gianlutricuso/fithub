@@ -28,7 +28,7 @@ struct TodayView: View {
                 VStack(spacing: 12) {
                     ScreenHeader(kicker: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Fmt.locale)),
                                  title: "Hoy",
-                                 trailing: AnyView(RoundGlassButton(icon: "user") { router.tab = .account }))
+                                 trailing: AnyView(RoundGlassButton(icon: "user", label: "Cuenta") { router.tab = .account }))
                         .rise(0)
 
                     ringCard(s).rise(1)
@@ -38,7 +38,7 @@ struct TodayView: View {
                     .rise(2)
                     totalsRow(s).rise(3)
                     if let start = gym.openVisitStart { gymBanner(start).rise(4) }
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                    TileGrid {
                         StatTile(icon: "steps", title: "Pasos", value: Double(s.steps), grouped: true, color: Theme.blue)
                         StatTile(icon: "flame", title: "Activas", value: s.caloriesOut.rounded(), unit: "kcal", color: Theme.orange)
                         StatTile(icon: "route", title: "Recorrido", value: s.distanceKm, unit: "km", decimals: 1, color: Theme.green)
@@ -66,20 +66,22 @@ struct TodayView: View {
                          carbs: plan.carbs > 0 ? s.carbs / plan.carbs : 0,
                          fat: plan.fat > 0 ? s.fat / plan.fat : 0)
                 VStack(spacing: 1) {
-                    Text("CONSUMIDAS").font(.system(size: 10, weight: .bold)).tracking(0.8).foregroundStyle(Theme.sub)
+                    Text("CONSUMIDAS").scaled(10, .bold).tracking(0.8).foregroundStyle(Theme.sub)
                     AnimatedNumber(value: s.caloriesIn.rounded())
-                        .font(.system(size: 40, weight: .heavy))
+                        .scaled(40, .heavy)
                         .tracking(-0.5)
-                    Text(verbatim: "de \(Int(plan.kcal)) kcal").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                    Text(verbatim: "de \(Int(plan.kcal)) kcal").scaled(12).foregroundStyle(Theme.sub)
                     Text(verbatim: left >= 0 ? "Quedan \(Int(left))" : "Te pasaste \(Int(-left))")
-                        .font(.system(size: 11, weight: .bold))
+                        .scaled(11, .bold)
                         .foregroundStyle(left >= 0 ? Theme.green : Theme.orange)
                         .padding(.top, 3)
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .accessibilityElement(children: .combine)
             }
             .frame(width: 250, height: 250)
 
-            HStack(spacing: 16) {
+            AdaptiveRow {
                 MacroColumn(name: "Proteína", value: s.protein.rounded(), goal: plan.protein, color: Theme.pink)
                 MacroColumn(name: "Carbos", value: s.carbs.rounded(), goal: plan.carbs, color: Theme.orange)
                 MacroColumn(name: "Grasas", value: s.fat.rounded(), goal: plan.fat, color: Theme.blue)
@@ -108,8 +110,8 @@ struct TodayView: View {
     private func total(_ icon: String, _ color: Color, _ value: Double, _ label: String) -> some View {
         VStack(spacing: 3) {
             Ic(icon, 18).foregroundStyle(color)
-            AnimatedNumber(value: value.rounded()).font(.system(size: 18, weight: .bold))
-            Text(label).font(.system(size: 11)).foregroundStyle(Theme.sub)
+            AnimatedNumber(value: value.rounded()).scaled(18, .bold)
+            Text(label).scaled(11).foregroundStyle(Theme.sub)
         }
         .frame(maxWidth: .infinity)
     }
@@ -119,10 +121,10 @@ struct TodayView: View {
             HStack(spacing: 12) {
                 IconChip(icon: "dumbbell", color: Theme.purple, iconSize: 22)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Estás en el gimnasio").font(.system(size: 16, weight: .bold))
+                    Text("Estás en el gimnasio").scaled(16, .bold)
                     TimelineView(.periodic(from: .now, by: 30)) { _ in
                         Text(verbatim: "Desde las \(Fmt.clock(start)) · \(Fmt.minutes(Date().timeIntervalSince(start) / 60))")
-                            .font(.system(size: 13)).foregroundStyle(Theme.sub)
+                            .scaled(13).foregroundStyle(Theme.sub)
                     }
                 }
                 Spacer()
@@ -149,12 +151,12 @@ struct WaterCard: View {
             HStack(spacing: 12) {
                 IconChip(icon: "drop", color: Theme.blue)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Agua").font(.system(size: 16, weight: .bold))
+                    Text("Agua").scaled(16, .bold)
                     HStack(spacing: 0) {
                         AnimatedNumber(value: Double(profile.waterToday))
                         Text(verbatim: " de \(goal) ml")
                     }
-                    .font(.system(size: 13)).foregroundStyle(Theme.sub)
+                    .scaled(13).foregroundStyle(Theme.sub)
                 }
                 Spacer()
                 Button {
@@ -166,13 +168,14 @@ struct WaterCard: View {
                                       color: Theme.blue))
                 } label: {
                     IconText(icon: "plus", text: "250 ml", size: 16)
-                        .font(.system(size: 14, weight: .semibold))
+                        .scaled(14, .semibold)
                         .foregroundStyle(Theme.blue)
                         .padding(.horizontal, 14).padding(.vertical, 9)
                         .background(.white.opacity(0.08), in: Capsule())
                         .overlay(Capsule().strokeBorder(.white.opacity(0.08), lineWidth: 1))
                 }
                 .buttonStyle(PressStyle())
+                .accessibilityLabel("Sumar 250 mililitros de agua")
             }
             HStack(spacing: 4) {
                 ForEach(0..<n, id: \.self) { i in
@@ -207,8 +210,8 @@ struct CoachCard: View {
                         .background(Theme.ai, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .shadow(color: Theme.magenta.opacity(0.4), radius: 8, y: 4)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Coach IA").font(.system(size: 16, weight: .bold))
-                        Text(verbatim: "Tu semana · \(score)/100").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                        Text("Coach IA").scaled(16, .bold)
+                        Text(verbatim: "Tu semana · \(score)/100").scaled(12).foregroundStyle(Theme.sub)
                     }
                     Spacer()
                     Ic("chev", 18).foregroundStyle(Theme.faint)
@@ -217,10 +220,10 @@ struct CoachCard: View {
                     HStack(alignment: .top, spacing: 10) {
                         RoundedRectangle(cornerRadius: 2).fill(tip.color).frame(width: 3)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(tip.category.uppercased()).font(.system(size: 11, weight: .bold)).tracking(0.5).foregroundStyle(tip.color)
-                            Text(tip.title).font(.system(size: 16, weight: .semibold))
+                            Text(tip.category.uppercased()).scaled(11, .bold).tracking(0.5).foregroundStyle(tip.color)
+                            Text(tip.title).scaled(16, .semibold)
                                 .fixedSize(horizontal: false, vertical: true)
-                            Text(tip.body).font(.system(size: 13)).foregroundStyle(Theme.sub)
+                            Text(tip.body).scaled(13).foregroundStyle(Theme.sub)
                                 .lineSpacing(2)
                                 .lineLimit(2)
                         }
@@ -233,7 +236,7 @@ struct CoachCard: View {
                     HStack(spacing: 6) {
                         ForEach(report.tips.dropFirst()) { t in Circle().fill(t.color).frame(width: 7, height: 7) }
                         Text(verbatim: report.tips.count == 2 ? "1 tip más" : "\(report.tips.count - 1) tips más")
-                            .font(.system(size: 12)).foregroundStyle(Theme.sub)
+                            .scaled(12).foregroundStyle(Theme.sub)
                             .padding(.leading, 2)
                     }
                 }

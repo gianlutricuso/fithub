@@ -128,5 +128,18 @@ do {
     check(size < 4000, "entra en el límite del servidor: \(size) de 4000 bytes")
 }
 
+// Series sin marcar y comidas de otro día
+do {
+    let e = SessionExercise(name: "Press", sets: [SetLog(reps: 8, kg: 60, done: true), SetLog(reps: 8, kg: 62.5), SetLog(reps: 0, kg: 0)])
+    check(Strength.pending([e]) == 1, "cuenta la serie cargada sin marcar, no la vacía")
+    check(Strength.pending(Strength.allDone([e])) == 0, "marcar todas no deja pendientes")
+    check(Strength.volume(Strength.allDone([e])) == 8 * 60 + 8 * 62.5, "y no se pierden los kilos")
+
+    let now = date(2026, 12, 9, 10)
+    check(FoodLogic.date(meal: "Cena", day: nil, now: now, calendar: cal) == now, "una comida de hoy usa la hora actual")
+    check(FoodLogic.date(meal: "Cena", day: date(2026, 12, 9, 0), now: now, calendar: cal) == now, "hoy nunca queda en el futuro")
+    check(FoodLogic.date(meal: "Cena", day: date(2026, 12, 7, 0), now: now, calendar: cal) == date(2026, 12, 7, 21), "la cena de otro día va a las 21")
+}
+
 print(failures == 0 ? "Todas las pruebas pasaron." : "\(failures) pruebas fallaron.")
 exit(failures == 0 ? 0 : 1)

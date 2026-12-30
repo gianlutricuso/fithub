@@ -8,8 +8,13 @@ struct FoodView: View {
     @ObservedObject private var router = Router.shared
 
     private var plan: Plan { profile.plan }
+    /// Días hacia atrás que se están viendo; 0 = hoy.
+    @State private var back = Demo.open == "yesterday" ? 1 : 0
+    @State private var editing: FoodEntry?
+
+    private var day: Date { Calendar.current.date(byAdding: .day, value: -back, to: .now) ?? .now }
     private var today: [FoodEntry] {
-        foods.filter { Calendar.current.isDateInToday($0.date) }.sorted { $0.date < $1.date }
+        foods.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }.sorted { $0.date < $1.date }
     }
     private var total: Double { today.reduce(0.0) { $0 + $1.calories } }
 
@@ -27,20 +32,57 @@ struct FoodView: View {
             ScrollView {
                 VStack(spacing: 12) {
                     ScreenHeader(kicker: "\(Int(total)) de \(Int(plan.kcal)) kcal", title: "Comida",
-                                 trailing: AnyView(RoundGlassButton(icon: "plus", color: Theme.green, bold: true) {
-                                     router.showAddFood = true
-                                 }))
+                                 trailing: AnyView(RoundGlassButton(icon: "plus", label: "Agregar comida", color: Theme.green, bold: true) { addFood() }))
                         .rise(0)
 
+                    dayPicker.rise(1)
                     summaryCard.rise(1)
-                    weekCard.rise(2)
-                    SectionLabel("Hoy")
-                    todayCard.rise(3)
+                    todayCard.rise(2)
+                    weekCard.rise(3)
                 }
                 .page()
             }
             .screen()
+            .sheet(item: $editing) { FoodEditView(entry: $0) }
+            .onAppear { if Demo.open == "edit-food" { editing = today.first } }
         }
+    }
+
+    private func addFood() {
+        router.foodDay = back == 0 ? nil : day
+        router.showAddFood = true
+    }
+
+    // MARK: Día
+
+    private var dayPicker: some View {
+        HStack(spacing: 0) {
+            dayStep(1, "Día anterior")
+            Button { withAnimation { back = 0 } } label: {
+                VStack(spacing: 1) {
+                    Text(Fmt.day(day)).scaled(16, .bold)
+                    if back > 0 { Text("Volver a hoy").scaled(12, .semibold).foregroundStyle(Theme.green) }
+                }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .disabled(back == 0)
+            dayStep(-1, "Día siguiente").disabled(back == 0).opacity(back == 0 ? 0.3 : 1)
+        }
+        .foregroundStyle(Theme.text)
+        .glass(radius: 22, padding: 2)
+    }
+
+    private func dayStep(_ delta: Int, _ label: String) -> some View {
+        Button { withAnimation { back = max(back + delta, 0) } } label: {
+            Ic("chev", 18, bold: true)
+                .rotationEffect(.degrees(delta > 0 ? 180 : 0))
+                .frame(width: 52, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(label)
     }
 
     private var summaryCard: some View {
@@ -49,14 +91,15 @@ struct FoodView: View {
             ZStack {
                 DayRings(kcal: plan.kcal > 0 ? total / plan.kcal : 0, full: false)
                 Text(verbatim: "\(plan.kcal > 0 ? Int((total / plan.kcal * 100).rounded()) : 0)%")
-                    .font(.system(size: 18, weight: .heavy).monospacedDigit())
+                    .scaled(18, .heavy, digits: true)
+                    .dynamicTypeSize(...DynamicTypeSize.large)
             }
             .frame(width: 96, height: 96)
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: left >= 0 ? "Quedan \(Int(left)) kcal" : "Excedido \(Int(-left)) kcal")
-                    .font(.system(size: 17, weight: .bold))
+                Text(verbatim: left >= 0 ? "\(back == 0 ? "Quedan" : "Te quedaron") \(Int(left)) kcal" : "Excedido \(Int(-left)) kcal")
+                    .scaled(17, .bold)
                 Text(verbatim: "Meta: \(profile.goal.title.lowercased())")
-                    .font(.system(size: 13)).foregroundStyle(Theme.sub)
+                    .scaled(13).foregroundStyle(Theme.sub)
                     .padding(.top, 2).padding(.bottom, 10)
                 HStack(spacing: 12) {
                     macro("P", today.reduce(0) { $0 + $1.protein }, plan.protein, Theme.pink)
@@ -75,7 +118,7 @@ struct FoodView: View {
             Text(letter).fontWeight(.bold).foregroundStyle(color)
             Text(verbatim: "\(Int(v))/\(Int(goal))")
         }
-        .font(.system(size: 12))
+        .scaled(12)
     }
 
     private var weekCard: some View {
@@ -83,9 +126,9 @@ struct FoodView: View {
         let maxValue = max(plan.kcal * 1.2, days.map(\.kcal).max() ?? 0)
         return VStack(spacing: 12) {
             HStack {
-                Text("Últimos 7 días").font(.system(size: 16, weight: .bold))
+                Text("Últimos 7 días").scaled(16, .bold)
                 Spacer()
-                Text(verbatim: "meta \(Int(plan.kcal))").font(.system(size: 13)).foregroundStyle(Theme.sub)
+                Text(verbatim: "meta \(Int(plan.kcal))").scaled(13).foregroundStyle(Theme.sub)
             }
             DayBars(bars: days.map { d in
                 DayBar(label: DayBars.label(d.day), value: d.kcal,
@@ -100,21 +143,24 @@ struct FoodView: View {
         if list.isEmpty {
             VStack(spacing: 10) {
                 IconChip(icon: "camera", color: Theme.green, size: 56, iconSize: 28)
-                Text("Todavía no cargaste nada hoy").font(.system(size: 16, weight: .semibold))
+                Text(back == 0 ? "Todavía no cargaste nada hoy" : "No cargaste nada este día").scaled(16, .semibold)
                 Text("Sacale una foto a tu plato y la IA calcula calorías y macros.")
-                    .font(.system(size: 13)).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
+                    .scaled(13).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
+                Button("Agregar comida") { addFood() }.buttonStyle(TintButtonStyle(color: Theme.green))
             }
             .glass(padding: 24)
         } else {
             VStack(spacing: 0) {
                 ForEach(list) { e in
-                    FoodRow(entry: e)
-                        .contentShape(Rectangle())
+                    Button { editing = e } label: { FoodRow(entry: e).contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Editar")
                         .contextMenu {
+                            Button("Editar") { editing = e }
                             Button(SavedMeals.shared.contains(e.name) ? "Actualizar la guardada" : "Guardar para repetir") {
                                 keep(e)
                             }
-                            Button("Eliminar", role: .destructive) { delete(e) }
+                            Button("Eliminar", role: .destructive) { e.moveToTrash(context) }
                         }
                     if e.id != list.last?.id { Hairline() }
                 }
@@ -128,15 +174,6 @@ struct FoodView: View {
     private func keep(_ e: FoodEntry) {
         SavedMeals.shared.keep(name: e.name, calories: e.calories, protein: e.protein, carbs: e.carbs, fat: e.fat)
         Router.shared.show(Toast(icon: "check", text: "Guardada para repetir"))
-    }
-
-    @MainActor
-    private func delete(_ e: FoodEntry) {
-        withAnimation {
-            context.delete(e)
-            try? context.save()
-        }
-        WidgetBridge.refresh(context: context)
     }
 }
 
@@ -163,18 +200,19 @@ struct FoodRow: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(entry.name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                    Text(entry.name).scaled(16, .semibold).lineLimit(1)
                     if entry.viaClaude { Ic("sparkle", 14).foregroundStyle(Theme.pink) }
                 }
                 Text(verbatim: "\(entry.meal) · P \(Int(entry.protein)) · C \(Int(entry.carbs)) · G \(Int(entry.fat))")
-                    .font(.system(size: 12)).foregroundStyle(Theme.sub).lineLimit(1)
+                    .scaled(12).foregroundStyle(Theme.sub).lineLimit(1)
             }
             Spacer(minLength: 4)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(verbatim: "\(Int(entry.calories))").font(.system(size: 16, weight: .bold).monospacedDigit())
-                Text("kcal").font(.system(size: 11)).foregroundStyle(Theme.sub)
+                Text(verbatim: "\(Int(entry.calories))").scaled(16, .bold, digits: true)
+                Text("kcal").scaled(11).foregroundStyle(Theme.sub)
             }
             .fixedSize()
+            Ic("chev", 14).foregroundStyle(Theme.faint)
         }
         .padding(.vertical, 11)
     }

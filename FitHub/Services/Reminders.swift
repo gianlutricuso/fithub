@@ -157,6 +157,8 @@ final class Router: ObservableObject {
 
     @Published var tab: Tab = .today
     @Published var showAddFood = false
+    /// Día al que se suma la comida; vacío = hoy.
+    @Published var foodDay: Date?
     @Published var showCoach = false
     /// Pantallas que abren los widgets.
     @Published var openScanner = false
@@ -198,7 +200,10 @@ final class Router: ObservableObject {
 
     func show(_ t: Toast) {
         toast = t
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { [weak self] in
+        UIAccessibility.post(notification: .announcement, argument: t.undo == nil ? t.text : "\(t.text). Podés deshacer.")
+        // Con VoiceOver hace falta más tiempo para llegar al botón.
+        let seconds = t.undo == nil ? 2.6 : UIAccessibility.isVoiceOverRunning ? 20 : 6
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
             if self?.toast == t { self?.toast = nil }
         }
     }

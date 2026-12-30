@@ -101,12 +101,12 @@ struct ScreenHeader: View {
                 HStack(spacing: 6) {
                     if live { PulseDot(color: kickerColor) }
                     Text(kicker.uppercased())
-                        .font(.system(size: 13, weight: .semibold))
+                        .scaled(13, .semibold)
                         .tracking(0.6)
                         .foregroundStyle(kickerColor)
                 }
                 Text(title)
-                    .font(.system(size: 34, weight: .heavy))
+                    .scaled(34, .heavy)
                     .tracking(-0.8)
             }
             .padding(.horizontal, 4)
@@ -120,6 +120,8 @@ struct ScreenHeader: View {
 /// Botón redondo de vidrio del encabezado.
 struct RoundGlassButton: View {
     let icon: String
+    /// Lo que dice VoiceOver.
+    let label: String
     var color: Color = Theme.text
     var bold = false
     let action: () -> Void
@@ -128,10 +130,11 @@ struct RoundGlassButton: View {
         Button(action: action) {
             Ic(icon, 21, bold: bold)
                 .foregroundStyle(color)
-                .frame(width: 42, height: 42)
-                .background(GlassSurface(radius: 21))
+                .frame(width: 44, height: 44)
+                .background(GlassSurface(radius: 22))
         }
         .buttonStyle(PressStyle())
+        .accessibilityLabel(label)
     }
 }
 
@@ -140,7 +143,7 @@ struct SectionLabel: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(text.uppercased())
-            .font(.system(size: 13, weight: .semibold))
+            .scaled(13, .semibold)
             .tracking(0.5)
             .foregroundStyle(Theme.sub)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -195,7 +198,7 @@ struct IconText: View {
 struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
+            .scaled(16, .semibold)
             .foregroundStyle(Color(hex: 0x03170a))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 15)
@@ -211,7 +214,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct AIButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
+            .scaled(16, .semibold)
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 15)
@@ -227,7 +230,7 @@ struct TintButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
+            .scaled(16, .semibold)
             .foregroundStyle(color ?? Theme.text)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
@@ -261,9 +264,9 @@ struct PillSegment<T: Hashable>: View {
                 } label: {
                     HStack(spacing: 6) {
                         if let icon = o.icon { Ic(icon, 17) }
-                        Text(o.title).lineLimit(1)
+                        Text(o.title).lineLimit(1).minimumScaleFactor(0.6)
                     }
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaled(13, .semibold)
                     .foregroundStyle(selection == o.value ? Theme.text : Theme.sub)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
@@ -275,6 +278,7 @@ struct PillSegment<T: Hashable>: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle())
+                .accessibilityAddTraits(selection == o.value ? .isSelected : [])
             }
         }
         .padding(inset)
@@ -290,20 +294,23 @@ struct ValueStepper: View {
     var body: some View {
         HStack(spacing: 2) {
             Button(action: minus) { Text("−").frame(width: 32, height: 32).contentShape(Rectangle()) }
+                .accessibilityLabel(Text(verbatim: "Menos, \(text)"))
             Text(text)
-                .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                .scaled(15, .semibold, digits: true)
                 .foregroundStyle(Theme.text)
                 .frame(minWidth: 62)
                 .lineLimit(1)
                 .contentTransition(.numericText())
             Button(action: plus) { Text("+").frame(width: 32, height: 32).contentShape(Rectangle()) }
+                .accessibilityLabel(Text(verbatim: "Más, \(text)"))
         }
-        .font(.system(size: 20))
+        .scaled(20)
         .foregroundStyle(Theme.sub)
         .buttonStyle(PressStyle())
         .padding(2)
         .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .fixedSize()
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 
@@ -325,8 +332,8 @@ struct OptionRow: View {
                     IconChip(icon: icon, color: selected ? iconColor : Theme.sub, size: 38, fill: chipFill)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
-                    Text(detail).font(.system(size: 12)).foregroundStyle(Theme.sub)
+                    Text(title).scaled(16, .semibold).foregroundStyle(Theme.text)
+                    Text(detail).scaled(12).foregroundStyle(Theme.sub)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 4)
@@ -346,6 +353,7 @@ struct OptionRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: selected)
     }
 }
@@ -367,8 +375,8 @@ struct SettingRow<Trailing: View>: View {
                 else { Ic(icon, 20).foregroundStyle(color) }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 16, weight: detail == nil ? titleWeight : .semibold))
-                if let detail { Text(detail).font(.system(size: 12)).foregroundStyle(Theme.sub) }
+                Text(title).scaled(16, detail == nil ? titleWeight : .semibold)
+                if let detail { Text(detail).scaled(12).foregroundStyle(Theme.sub) }
             }
             Spacer(minLength: 8)
             trailing()
@@ -473,9 +481,11 @@ struct DayBars: View {
                         .shadow(color: b.glow ? Theme.green.opacity(0.35) : .clear, radius: 6)
                         .scaleEffect(y: on ? 1 : 0, anchor: .bottom)
                         .animation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.8).delay(Double(i) * 0.04), value: on)
-                    Text(b.label).font(.system(size: 11)).foregroundStyle(Theme.sub)
+                    Text(b.label).scaled(11).foregroundStyle(Theme.sub).dynamicTypeSize(...DynamicTypeSize.large)
                 }
                 .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: "\(b.label): \(b.value.formatted(.number.precision(.fractionLength(0...1))))"))
             }
         }
         .frame(height: height + 20, alignment: .bottom)
@@ -513,16 +523,17 @@ struct MacroColumn: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Circle().fill(color).frame(width: 8, height: 8).shadow(color: color, radius: 4)
-                Text(name).font(.system(size: 12, weight: .semibold))
+                Text(name).scaled(12, .semibold)
             }
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                AnimatedNumber(value: value).font(.system(size: 17, weight: .bold))
-                Text(verbatim: "/ \(Int(goal)) g").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.sub)
+                AnimatedNumber(value: value).scaled(17, .bold)
+                Text(verbatim: "/ \(Int(goal)) g").scaled(12, .medium).foregroundStyle(Theme.sub)
             }
             .lineLimit(1).minimumScaleFactor(0.7)
             ProgressBar(value: goal > 0 ? value / goal : 0, color: color)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -540,7 +551,7 @@ struct StatTile: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Ic(icon, 17)
-                Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Text(title).scaled(13, .semibold).lineLimit(1)
             }
             .foregroundStyle(color)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -548,13 +559,14 @@ struct StatTile: View {
                     if let text { Text(text).monospacedDigit() }
                     else { AnimatedNumber(value: value, decimals: decimals, grouped: grouped) }
                 }
-                .font(.system(size: 30, weight: .bold))
+                .scaled(30, .bold)
                 .tracking(-0.5)
-                if !unit.isEmpty { Text(unit).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.sub) }
+                if !unit.isEmpty { Text(unit).scaled(14, .medium).foregroundStyle(Theme.sub) }
             }
             .lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
         .glass(padding: 14)
     }
 }
@@ -570,14 +582,14 @@ struct WorkoutRow: View {
         HStack(spacing: 12) {
             IconChip(icon: workout.kind.icon, color: Theme.green, iconSize: 22)
             VStack(alignment: .leading, spacing: 2) {
-                Text(workout.kind.title).font(.system(size: 16, weight: .semibold))
+                Text(workout.kind.title).scaled(16, .semibold)
                 Text(verbatim: "\(Fmt.day(workout.startDate)) · \(Fmt.clock(workout.startDate))")
-                    .font(.system(size: 13)).foregroundStyle(Theme.sub)
+                    .scaled(13).foregroundStyle(Theme.sub)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(verbatim: "\(Fmt.km(workout.distanceMeters)) km").font(.system(size: 16, weight: .bold).monospacedDigit())
-                Text(Fmt.duration(workout.movingSeconds)).font(.system(size: 13).monospacedDigit()).foregroundStyle(Theme.sub)
+                Text(verbatim: "\(Fmt.km(workout.distanceMeters)) km").scaled(16, .bold, digits: true)
+                Text(Fmt.duration(workout.movingSeconds)).scaled(13, digits: true).foregroundStyle(Theme.sub)
             }
             Ic("chev", 16).foregroundStyle(Theme.faint)
         }
@@ -608,9 +620,14 @@ struct AppLogo: View {
 
 /// Aviso flotante (estilo notificación de iOS) dentro de la app.
 struct Toast: Equatable {
+    let id = UUID()
     var icon: String
     var text: String
     var color: Color = Theme.green
+    /// Si está, el aviso trae el botón Deshacer.
+    var undo: (@MainActor () -> Void)? = nil
+
+    static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
 }
 
 struct ToastView: View {
@@ -619,12 +636,26 @@ struct ToastView: View {
         HStack(spacing: 12) {
             IconChip(icon: toast.icon, color: toast.color, size: 36, iconSize: 19)
             VStack(alignment: .leading, spacing: 1) {
-                Text("FITHUB · ahora").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.sub)
-                Text(toast.text).font(.system(size: 14, weight: .semibold))
+                Text("FITHUB · ahora").scaled(12, .semibold).foregroundStyle(Theme.sub)
+                Text(toast.text).scaled(14, .semibold)
             }
-            Spacer()
+            Spacer(minLength: 0)
+            if let undo = toast.undo {
+                Button {
+                    Router.shared.toast = nil
+                    undo()
+                } label: {
+                    Text("Deshacer").scaled(15, .bold).foregroundStyle(Theme.green)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .fixedSize()
+            }
         }
         .padding(13)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .background(GlassSurface(radius: 26))
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .padding(.horizontal, 12)

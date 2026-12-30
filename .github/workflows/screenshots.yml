@@ -91,6 +91,23 @@ jobs:
           shot 21-widgets -tab account -open widgets
           shot 22-widgets-medio -tab account -open widgets2
           shot 23-widgets-abajo -tab account -open widgets3
+          shot 24-arreglo-dias -tab food -open yesterday
+          shot 25-arreglo-editar -tab food -open edit-food
+          shot 26-arreglo-descartar -tab food -sheet add -open discard
+          shot 27-arreglo-terminar -tab gym -open finish
+          shot 28-arreglo-deshacer -tab account -open undo
+          # Con la letra grande de accesibilidad.
+          xcrun simctl ui "$UDID" content_size accessibility-medium
+          shot 31-arreglo-letra-hoy -tab today
+          shot 32-arreglo-letra-hoy-abajo -tab today -bottom
+          shot 33-arreglo-letra-comida -tab food
+          shot 34-arreglo-letra-gimnasio -tab gym
+          shot 35-arreglo-letra-serie -tab gym -open session
+          shot 36-arreglo-letra-cuenta -tab account
+          shot 37-arreglo-letra-entrenar -tab train
+          shot 38-arreglo-letra-agregar -tab today -sheet add
+          shot 39-arreglo-letra-coach -tab today -sheet coach
+          xcrun simctl ui "$UDID" content_size large
           for f in capturas/*.png; do sips -Z 1311 "$f" > /dev/null; done
 
       # Desde otra rama no se pisan las capturas publicadas: quedan para descargar.

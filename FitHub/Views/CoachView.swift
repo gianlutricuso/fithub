@@ -26,9 +26,10 @@ struct CoachView: View {
         let report = aiReport ?? Coach.local(w, goal: p.goal)
         VStack(spacing: 0) {
             SheetHeader(title: "Tu semana") {
-                Button("Cerrar") { dismiss() }.font(.system(size: 16)).foregroundStyle(Theme.sub)
+                Button("Cerrar") { dismiss() }.scaled(16).foregroundStyle(Theme.sub)
             } trailing: {
-                Button { askAI() } label: { Ic("refresh", 20, bold: true).foregroundStyle(Theme.pink) }
+                Button { askAI() } label: { Ic("refresh", 20, bold: true).foregroundStyle(Theme.pink).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    .accessibilityLabel("Actualizar análisis")
                     .disabled(loading || !ClaudeService.hasKey)
                     .opacity(ClaudeService.hasKey ? 1 : 0.35)
             }
@@ -46,7 +47,7 @@ struct CoachView: View {
     private var skeleton: some View {
         VStack(spacing: 12) {
             IconText(icon: "sparkle", text: "Analizando tu semana…", size: 18)
-                .font(.system(size: 16, weight: .semibold))
+                .scaled(16, .semibold)
                 .padding(.horizontal, 20).padding(.vertical, 12)
                 .background(Theme.ai, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .padding(.vertical, 28)
@@ -69,23 +70,25 @@ struct CoachView: View {
                     RingArc(progress: Double(w.score) / 100, lineWidth: 12,
                             colors: [Theme.orange, Theme.magenta, Theme.purple])
                     VStack(spacing: 0) {
-                        AnimatedNumber(value: Double(w.score)).font(.system(size: 44, weight: .heavy))
-                        Text("de 100").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                        AnimatedNumber(value: Double(w.score)).scaled(44, .heavy)
+                        Text("de 100").scaled(12).foregroundStyle(Theme.sub)
                     }
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    .accessibilityElement(children: .combine)
                 }
                 .frame(width: 140, height: 140)
                 Text(r.summary)
-                    .font(.system(size: 16, weight: .semibold))
+                    .scaled(16, .semibold)
                     .multilineTextAlignment(.center)
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 4)
-                Text(verbatim: "Objetivo: \(p.goal.title.lowercased())").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                Text(verbatim: "Objetivo: \(p.goal.title.lowercased())").scaled(12).foregroundStyle(Theme.sub)
             }
             .padding(.top, 8).padding(.bottom, 4)
             .rise(0)
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+            TileGrid {
                 stat("flame", "Promedio diario", "\(Int(w.avgKcal))", "kcal", "meta \(Int(w.plan.kcal))", Theme.orange)
                 stat("food", "Proteína", "\(Int(w.avgProtein))", "g/día", "meta \(Int(w.plan.protein)) g", Theme.pink)
                 stat("dumbbell", "Gimnasio", "\(w.gymVisits)", "visitas", Fmt.minutes(w.gymMinutes), Theme.purple)
@@ -101,7 +104,7 @@ struct CoachView: View {
                     ForEach(Array(r.wins.enumerated()), id: \.offset) { i, win in
                         HStack(alignment: .top, spacing: 12) {
                             Ic("check", 18, bold: true).foregroundStyle(Theme.green).padding(.top, 1)
-                            Text(win).font(.system(size: 14)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                            Text(win).scaled(14).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                         }
                         .padding(.vertical, 11)
@@ -123,7 +126,7 @@ struct CoachView: View {
                 Text(verbatim: r.byAI ? "Generado por Claude \(modelName) con tus datos de la semana"
                             : "Calculado con tus números de la semana")
             }
-            .font(.system(size: 12)).foregroundStyle(Theme.sub)
+            .scaled(12).foregroundStyle(Theme.sub)
             .padding(.top, 4)
 
             if ClaudeService.hasKey {
@@ -135,10 +138,10 @@ struct CoachView: View {
                     .buttonStyle(TintButtonStyle(color: Theme.pink))
             } else {
                 Text("Cargá tu API key en Cuenta para que Claude analice tu semana en detalle.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
+                    .scaled(12).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
             }
             if let errorText {
-                Text(errorText).font(.system(size: 13)).foregroundStyle(Theme.pink)
+                Text(errorText).scaled(13).foregroundStyle(Theme.pink)
             }
         }
         .padding(.horizontal, 16)
@@ -149,14 +152,14 @@ struct CoachView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Ic(icon, 16)
-                Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).scaled(13, .semibold).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(color)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value).font(.system(size: 24, weight: .bold).monospacedDigit())
-                Text(unit).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.sub)
+                Text(value).scaled(24, .bold, digits: true)
+                Text(unit).scaled(14, .medium).foregroundStyle(Theme.sub)
             }
-            Text(note).font(.system(size: 11)).foregroundStyle(Theme.sub).padding(.top, -6)
+            Text(note).scaled(11).foregroundStyle(Theme.sub).padding(.top, -6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glass(padding: 14)
@@ -165,9 +168,9 @@ struct CoachView: View {
     private func dayStrip(_ w: WeekStats) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Calorías por día").font(.system(size: 14, weight: .bold))
+                Text("Calorías por día").scaled(14, .bold)
                 Spacer()
-                Text(verbatim: "\(w.inRange)/7 en tu meta").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                Text(verbatim: "\(w.inRange)/7 en tu meta").scaled(12).foregroundStyle(Theme.sub)
             }
             HStack(spacing: 8) {
                 ForEach(w.days) { d in
@@ -186,9 +189,12 @@ struct CoachView: View {
                                 }
                             }
                             .frame(height: 34)
-                        Text(DayBars.label(d.date)).font(.system(size: 11)).foregroundStyle(Theme.sub)
+                        Text(DayBars.label(d.date)).scaled(11).foregroundStyle(Theme.sub)
                     }
                     .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: "\(Fmt.day(d.date)): " + (!d.logged ? "sin comidas cargadas"
+                        : "\(Int(d.kcal)) kcal, \(ok ? "en tu meta" : diff > 0 ? "arriba de tu meta" : "abajo de tu meta")")))
                 }
             }
             HStack(spacing: 12) {
@@ -196,7 +202,7 @@ struct CoachView: View {
                 Text("● arriba").foregroundStyle(Theme.orange)
                 Text("● abajo").foregroundStyle(Theme.blue)
             }
-            .font(.system(size: 11))
+            .scaled(11)
             .frame(maxWidth: .infinity)
         }
         .glass()
@@ -206,13 +212,13 @@ struct CoachView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 IconChip(icon: tip.icon, color: tip.color, size: 34, iconSize: 18)
-                Text(tip.category.uppercased()).font(.system(size: 11, weight: .bold)).tracking(0.5).foregroundStyle(tip.color)
+                Text(tip.category.uppercased()).scaled(11, .bold).tracking(0.5).foregroundStyle(tip.color)
             }
             .padding(.bottom, 8)
-            Text(tip.title).font(.system(size: 16, weight: .bold))
+            Text(tip.title).scaled(16, .bold)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 4)
-            Text(tip.body).font(.system(size: 14)).foregroundStyle(Theme.sub).lineSpacing(3)
+            Text(tip.body).scaled(14).foregroundStyle(Theme.sub).lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

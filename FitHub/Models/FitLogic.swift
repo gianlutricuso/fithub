@@ -79,6 +79,19 @@ enum Strength {
         return SessionExercise(name: plan.name, rest: plan.rest, sets: sets)
     }
 
+    /// Series con repeticiones cargadas y sin el tilde: se perderían al guardar.
+    static func pending(_ exercises: [SessionExercise]) -> Int {
+        exercises.flatMap(\.sets).filter { !$0.done && $0.reps > 0 }.count
+    }
+
+    static func allDone(_ exercises: [SessionExercise]) -> [SessionExercise] {
+        exercises.map { e in
+            var e = e
+            for i in e.sets.indices { e.sets[i].done = true }
+            return e
+        }
+    }
+
     static func same(_ a: String, _ b: String) -> Bool {
         a.trimmingCharacters(in: .whitespaces).compare(b.trimmingCharacters(in: .whitespaces),
                                                       options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
@@ -228,5 +241,15 @@ struct Product: Equatable {
         return Product(name: name.isEmpty ? "Producto" : name, kcal: kcal, protein: number(n["proteins_100g"]) ?? 0,
                        carbs: number(n["carbohydrates_100g"]) ?? 0, fat: number(n["fat_100g"]) ?? 0,
                        serving: number(p["serving_quantity"]).flatMap { $0 > 0 ? $0 : nil })
+    }
+}
+
+/// Fecha con la que se guarda una comida.
+enum FoodLogic {
+    /// Hoy usa la hora actual; en un día anterior, la hora habitual de esa comida.
+    static func date(meal: String, day: Date?, now: Date, calendar: Calendar) -> Date {
+        guard let day, !calendar.isDate(day, inSameDayAs: now) else { return now }
+        let hour = ["Desayuno": 8, "Almuerzo": 13, "Snack": 16, "Merienda": 17, "Cena": 21][meal] ?? 12
+        return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day) ?? day
     }
 }

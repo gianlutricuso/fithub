@@ -251,6 +251,8 @@ struct PhotoWidgetView: View {
                 AccessoryWidgetBackground()
                 Ic("camera", 24)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Agregar comida con foto")
         case .systemMedium:
             HStack(spacing: 10) {
                 shortcut("camera", "Foto", Theme.green, "add")

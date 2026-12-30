@@ -57,9 +57,10 @@ struct HistoryView: View {
                     }
                     .onDelete { offsets in
                         let list = filtered
-                        for i in offsets { context.delete(list[i]) }
-                        try? context.save()
-                        WidgetBridge.refresh(context: context)
+                        let old = offsets.map { list[$0] }
+                        Trash.remove(old, copies: old.map(\.copy), text: "Entrenamiento eliminado", in: context) {
+                            WidgetBridge.refresh(context: context)
+                        }
                     }
                 }
                 .listRowBackground(Color.white.opacity(0.06))
@@ -83,13 +84,13 @@ struct HistoryView: View {
         return Section {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(CountingText.format(total, decimals: 1, grouped: true)).font(.system(size: 30, weight: .heavy))
+                    Text(CountingText.format(total, decimals: 1, grouped: true)).scaled(30, .heavy)
                     Text(unit).foregroundStyle(Theme.sub)
                     Spacer()
                     if before > 0 {
                         let change = Int(((total / before - 1) * 100).rounded())
                         Text(verbatim: "\(change > 0 ? "+" : "")\(change)% vs. período anterior")
-                            .font(.system(size: 12, weight: .semibold))
+                            .scaled(12, .semibold)
                             .foregroundStyle(change >= 0 ? Theme.green : Theme.orange)
                     }
                 }
@@ -124,11 +125,11 @@ struct HistoryView: View {
                 ForEach(list, id: \.title) { r in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(r.title).font(.system(size: 15, weight: .semibold))
-                            Text(Fmt.day(r.date)).font(.system(size: 12)).foregroundStyle(Theme.sub)
+                            Text(r.title).scaled(15, .semibold)
+                            Text(Fmt.day(r.date)).scaled(12).foregroundStyle(Theme.sub)
                         }
                         Spacer()
-                        Text(r.value).font(.system(size: 16, weight: .bold).monospacedDigit())
+                        Text(r.value).scaled(16, .bold, digits: true)
                     }
                 }
             }

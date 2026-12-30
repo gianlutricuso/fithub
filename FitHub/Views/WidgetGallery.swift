@@ -14,7 +14,7 @@ struct WidgetGallery: View {
                 ScrollView {
                     VStack(spacing: 14) {
                         Text("Mantené apretada la pantalla de inicio, tocá Editar → Agregar widget y buscá FitHub. Los de bloqueo se agregan personalizando esa pantalla.")
-                            .font(.system(size: 14)).foregroundStyle(Theme.sub)
+                            .scaled(14).foregroundStyle(Theme.sub)
                             .frame(maxWidth: .infinity, alignment: .leading)
 
                         SectionLabel("Calorías")

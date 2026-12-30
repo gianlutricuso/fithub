@@ -21,7 +21,7 @@ struct GoalsCard: View {
         Button { router.tab = .account } label: {
             VStack(spacing: 14) {
                 HStack {
-                    Text("Tu semana").font(.system(size: 16, weight: .bold))
+                    Text("Tu semana").scaled(16, .bold)
                     Spacer()
                     if weeks > 0 { badge("trophy", weeks == 1 ? "1 semana" : "\(weeks) semanas", Theme.purple) }
                     if days > 0 { badge("flame", days == 1 ? "1 día" : "\(days) días", Theme.orange) }
@@ -30,7 +30,7 @@ struct GoalsCard: View {
                 row("route", "Recorridos", "\(CountingText.format(km, decimals: 1, grouped: false)) de \(p.kmGoal) km",
                     km / Double(max(p.kmGoal, 1)), Theme.green)
                 Text("Trofeo: semanas seguidas cumpliendo tu meta de gym. Llama: días seguidos cargando comidas.")
-                    .font(.system(size: 11)).foregroundStyle(Theme.sub)
+                    .scaled(11).foregroundStyle(Theme.sub)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .multilineTextAlignment(.leading)
             }
@@ -42,7 +42,7 @@ struct GoalsCard: View {
 
     private func badge(_ icon: String, _ text: String, _ color: Color) -> some View {
         IconText(icon: icon, text: text, size: 13)
-            .font(.system(size: 12, weight: .bold)).foregroundStyle(color)
+            .scaled(12, .bold).foregroundStyle(color)
             .padding(.horizontal, 9).padding(.vertical, 5)
             .background(color.opacity(0.14), in: Capsule())
     }
@@ -51,9 +51,9 @@ struct GoalsCard: View {
         VStack(spacing: 6) {
             HStack(spacing: 8) {
                 Ic(icon, 16).foregroundStyle(color)
-                Text(title).font(.system(size: 14, weight: .semibold))
+                Text(title).scaled(14, .semibold)
                 Spacer()
-                Text(value).font(.system(size: 13).monospacedDigit()).foregroundStyle(progress >= 1 ? color : Theme.sub)
+                Text(value).scaled(13, digits: true).foregroundStyle(progress >= 1 ? color : Theme.sub)
             }
             ProgressBar(value: progress, color: color)
         }

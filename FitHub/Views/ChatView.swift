@@ -25,7 +25,7 @@ struct ChatView: View {
     var body: some View {
         VStack(spacing: 0) {
             SheetHeader(title: "Coach IA") {
-                Button("Cerrar") { dismiss() }.font(.system(size: 16)).foregroundStyle(Theme.sub)
+                Button("Cerrar") { dismiss() }.scaled(16).foregroundStyle(Theme.sub)
             } trailing: { EmptyView() }
 
             ScrollViewReader { proxy in
@@ -33,13 +33,13 @@ struct ChatView: View {
                     VStack(spacing: 10) {
                         if messages.isEmpty {
                             Text("Preguntame lo que quieras. Ya sé tus metas, lo que comiste hoy y cómo venís esta semana.")
-                                .font(.system(size: 14)).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
+                                .scaled(14).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
                                 .padding(.vertical, 10)
                             ForEach(ideas, id: \.self) { i in Button(i) { send(i) }.buttonStyle(TintButtonStyle()) }
                         }
                         ForEach(messages) { bubble($0).id($0.id) }
                         if loading { Shimmer(width: 0.6).glass() }
-                        if let errorText { Text(errorText).font(.system(size: 13)).foregroundStyle(Theme.pink) }
+                        if let errorText { Text(errorText).scaled(13).foregroundStyle(Theme.pink) }
                     }
                     .padding(16)
                 }
@@ -53,7 +53,7 @@ struct ChatView: View {
                     .padding(.horizontal, 14).padding(.vertical, 11)
                     .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 Button { send(draft) } label: {
-                    Text("Enviar").font(.system(size: 15, weight: .bold)).foregroundStyle(canSend ? Theme.pink : Theme.faint)
+                    Text("Enviar").scaled(15, .bold).foregroundStyle(canSend ? Theme.pink : Theme.faint)
                 }
                 .disabled(!canSend)
             }
@@ -67,7 +67,7 @@ struct ChatView: View {
 
     private func bubble(_ m: Message) -> some View {
         Text(m.text)
-            .font(.system(size: 15)).lineSpacing(3).textSelection(.enabled)
+            .scaled(15).lineSpacing(3).textSelection(.enabled)
             .padding(.horizontal, 14).padding(.vertical, 10)
             .background(m.mine ? Theme.magenta.opacity(0.28) : .white.opacity(0.08),
                         in: RoundedRectangle(cornerRadius: 18, style: .continuous))

@@ -62,7 +62,7 @@ struct TrackView: View {
                 if t.isDenied {
                     VStack(spacing: 8) {
                         Text("Necesito permiso de ubicación para grabar tus recorridos.")
-                            .font(.system(size: 14)).multilineTextAlignment(.center)
+                            .scaled(14).multilineTextAlignment(.center)
                         Button("Abrir Ajustes de iOS") {
                             if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                         }
@@ -100,10 +100,10 @@ struct TrackView: View {
 
         VStack(spacing: 10) {
             HStack {
-                Text("Últimos 7 días").font(.system(size: 16, weight: .bold))
+                Text("Últimos 7 días").scaled(16, .bold)
                 Spacer()
                 Text(verbatim: "\(CountingText.format(total, decimals: 1, grouped: false)) km")
-                    .font(.system(size: 16, weight: .bold).monospacedDigit())
+                    .scaled(16, .bold, digits: true)
                     .foregroundStyle(Theme.green)
             }
             DayBars(bars: days.map { d in
@@ -154,7 +154,7 @@ struct TrackView: View {
 
                 if t.inVehicle {
                     Text("Vas en vehículo: no estoy sumando. Sigo solo cuando bajes.")
-                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.orange)
+                        .scaled(14, .semibold).foregroundStyle(Theme.orange)
                         .multilineTextAlignment(.center)
                         .glass()
                 }
@@ -174,12 +174,12 @@ struct TrackView: View {
                 VStack(spacing: 18) {
                     VStack(spacing: 0) {
                         Text(Fmt.duration(t.elapsed))
-                            .font(.system(size: 64, weight: .heavy).monospacedDigit())
+                            .scaled(64, .heavy, digits: true)
                             .tracking(-0.5)
                             .contentTransition(.numericText())
                             .animation(.default, value: Int(t.elapsed))
                             .lineLimit(1).minimumScaleFactor(0.6)
-                        Text("tiempo en movimiento").font(.system(size: 13)).foregroundStyle(Theme.sub)
+                        Text("tiempo en movimiento").scaled(13).foregroundStyle(Theme.sub)
                     }
                     HStack {
                         metric(Fmt.km(t.distance), "km")
@@ -212,8 +212,8 @@ struct TrackView: View {
 
     private func metric(_ value: String, _ unit: String) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(.system(size: 22, weight: .bold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
-            Text(unit).font(.system(size: 11)).foregroundStyle(Theme.sub)
+            Text(value).scaled(22, .bold, digits: true).lineLimit(1).minimumScaleFactor(0.6)
+            Text(unit).scaled(11).foregroundStyle(Theme.sub)
         }
         .frame(maxWidth: .infinity)
     }
@@ -261,12 +261,14 @@ struct StartButton: View {
                     .shadow(color: Theme.green.opacity(0.45), radius: 25)
                 VStack(spacing: 2) {
                     Ic(kind.icon, 38, bold: true)
-                    Text("EMPEZAR").font(.system(size: 14, weight: .heavy)).tracking(1)
+                    Text("EMPEZAR").scaled(14, .heavy).tracking(1)
                 }
                 .foregroundStyle(Color(hex: 0x03170a))
             }
             .frame(width: 132, height: 132)
+            .dynamicTypeSize(...DynamicTypeSize.large)
         }
+        .accessibilityLabel(Text(verbatim: "Empezar \(kind.title.lowercased())"))
         .buttonStyle(PressStyle())
     }
 }

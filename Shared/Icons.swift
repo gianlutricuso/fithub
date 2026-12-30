@@ -18,5 +18,6 @@ struct Ic: View {
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)
+            .accessibilityHidden(true)   // siempre acompaña a un texto o a un botón con nombre
     }
 }

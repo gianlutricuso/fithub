@@ -38,7 +38,7 @@ struct StrengthSection: View {
             Button("Cancelar", role: .cancel) {}
         }
         .onAppear {
-            if Demo.open == "session", active == nil, let r = routines.first { start(r.name, r.exercises) }
+            if Demo.open == "session" || Demo.open == "finish", active == nil, let r = routines.first { start(r.name, r.exercises) }
             if Demo.open == "progress" { showProgress = true }
             if Demo.open == "routine" { editing = routines.first }
         }
@@ -54,8 +54,8 @@ struct StrengthSection: View {
             HStack(spacing: 12) {
                 IconChip(icon: "dumbbell", color: Theme.green, iconSize: 22)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: "Seguir: \(s.name)").font(.system(size: 16, weight: .bold))
-                    Text(verbatim: "Empezaste a las \(Fmt.clock(s.start))").font(.system(size: 13)).foregroundStyle(Theme.sub)
+                    Text(verbatim: "Seguir: \(s.name)").scaled(16, .bold)
+                    Text(verbatim: "Empezaste a las \(Fmt.clock(s.start))").scaled(13).foregroundStyle(Theme.sub)
                 }
                 Spacer()
                 PulseDot(color: Theme.green)
@@ -71,7 +71,7 @@ struct StrengthSection: View {
             if routines.isEmpty {
                 VStack(spacing: 12) {
                     Text("Armá tu rutina y anotá series y kilos. La app recuerda lo que levantaste la última vez.")
-                        .font(.system(size: 14)).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
+                        .scaled(14).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
                     Button("Empezar con Empuje, Tirón y Piernas") { addTemplates() }
                         .buttonStyle(TintButtonStyle(color: Theme.green))
                 }
@@ -81,9 +81,9 @@ struct StrengthSection: View {
                 HStack(spacing: 12) {
                     Button { editing = r } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(r.name).font(.system(size: 16, weight: .semibold))
+                            Text(r.name).scaled(16, .semibold)
                             Text(r.exercises.isEmpty ? "Sin ejercicios" : r.exercises.map(\.name).joined(separator: ", "))
-                                .font(.system(size: 12)).foregroundStyle(Theme.sub).lineLimit(1)
+                                .scaled(12).foregroundStyle(Theme.sub).lineLimit(1)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
@@ -91,19 +91,20 @@ struct StrengthSection: View {
                     .buttonStyle(.plain)
                     Button { start(r.name, r.exercises) } label: {
                         IconText(icon: "play", text: "Empezar", size: 14)
-                            .font(.system(size: 13, weight: .semibold))
+                            .scaled(13, .semibold)
                             .foregroundStyle(Theme.green)
                             .padding(.horizontal, 12).padding(.vertical, 8)
                             .background(Theme.green.opacity(0.14), in: Capsule())
                     }
                     .buttonStyle(PressStyle())
+                    .accessibilityLabel(Text(verbatim: "Empezar \(r.name)"))
                     .disabled(active != nil)
                     .opacity(active == nil ? 1 : 0.4)
                 }
                 .padding(.vertical, 11)
                 .contextMenu {
                     Button("Editar") { editing = r }
-                    Button("Eliminar", role: .destructive) { context.delete(r); try? context.save() }
+                    Button("Eliminar", role: .destructive) { r.moveToTrash(context) }
                 }
                 Hairline()
             }
@@ -127,13 +128,13 @@ struct StrengthSection: View {
                 Button { open = s } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(s.name).font(.system(size: 16, weight: .semibold))
+                            Text(s.name).scaled(16, .semibold)
                             Text(verbatim: "\(Fmt.day(s.start)) · \(s.exercises.flatMap(\.doneSets).count) series")
-                                .font(.system(size: 13)).foregroundStyle(Theme.sub)
+                                .scaled(13).foregroundStyle(Theme.sub)
                         }
                         Spacer()
                         Text(verbatim: "\(CountingText.format(Strength.volume(s.exercises), decimals: 0, grouped: true)) kg")
-                            .font(.system(size: 15, weight: .bold).monospacedDigit())
+                            .scaled(15, .bold, digits: true)
                     }
                     .foregroundStyle(Theme.text)
                     .padding(.vertical, 11)
@@ -193,11 +194,14 @@ struct SessionView: View {
     @State private var restEnd: Date?
     @State private var adding = false
     @State private var confirmDelete = false
+    @State private var askPending = false
     @FocusState private var typing: Bool
 
     private static let restID = "rest.timer"
     private var live: Bool { session.end == nil }
     private var doneCount: Int { exercises.flatMap(\.doneSets).count }
+    /// Series cargadas que no marcaste como hechas.
+    private var pending: Int { Strength.pending(exercises) }
 
     init(session: GymSession) {
         self.session = session
@@ -207,10 +211,10 @@ struct SessionView: View {
     var body: some View {
         VStack(spacing: 0) {
             SheetHeader(title: session.name) {
-                Button("Cerrar") { close() }.font(.system(size: 16)).foregroundStyle(Theme.sub)
+                Button("Cerrar") { close() }.scaled(16).foregroundStyle(Theme.sub)
             } trailing: {
                 Button(live ? "Terminar" : "Guardar") { finish() }
-                    .font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.green)
+                    .scaled(16, .bold).foregroundStyle(Theme.green)
             }
             ScrollView {
                 VStack(spacing: 12) {
@@ -221,9 +225,7 @@ struct SessionView: View {
                     Button { adding = true } label: { IconText(icon: "plus", text: "Agregar ejercicio", size: 18) }
                         .buttonStyle(TintButtonStyle(color: Theme.green))
                     if !live && doneCount < exercises.flatMap(\.sets).count {
-                        Button("Marcar todas las series como hechas") {
-                            for i in exercises.indices { for j in exercises[i].sets.indices { exercises[i].sets[j].done = true } }
-                        }
+                        Button("Marcar todas las series como hechas") { exercises = Strength.allDone(exercises) }
                         .buttonStyle(TintButtonStyle())
                     }
                     Button("Eliminar entrenamiento") { confirmDelete = true }
@@ -250,6 +252,26 @@ struct SessionView: View {
             Button("Eliminar", role: .destructive) { remove() }
             Button("Cancelar", role: .cancel) {}
         }
+        .confirmationDialog(pending == 1 ? "Hay 1 serie sin marcar" : "Hay \(pending) series sin marcar",
+                            isPresented: $askPending, titleVisibility: .visible) {
+            Button("Marcar como hechas y guardar") {
+                exercises = Strength.allDone(exercises)
+                complete()
+            }
+            if doneCount > 0 {
+                Button("Guardar sin esas series", role: .destructive) { complete() }
+            } else {
+                Button("Eliminar entrenamiento", role: .destructive) { remove() }
+            }
+            Button("Volver", role: .cancel) {}
+        } message: {
+            Text("Solo se guardan las series con el tilde.")
+        }
+        .onAppear {
+            guard Demo.open == "finish" else { return }
+            for i in 0..<2 where !exercises.isEmpty { exercises[0].sets[i].done = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { finish() }
+        }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -262,14 +284,14 @@ struct SessionView: View {
         HStack(spacing: 0) {
             VStack(spacing: 3) {
                 if let end = session.end {
-                    Text(Fmt.short(end.timeIntervalSince(session.start) / 60)).font(.system(size: 20, weight: .heavy))
+                    Text(Fmt.short(end.timeIntervalSince(session.start) / 60)).scaled(20, .heavy)
                 } else {
                     TimelineView(.periodic(from: .now, by: 1)) { c in
                         Text(Fmt.duration(c.date.timeIntervalSince(session.start)))
-                            .font(.system(size: 20, weight: .heavy).monospacedDigit())
+                            .scaled(20, .heavy, digits: true)
                     }
                 }
-                Text("tiempo").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                Text("tiempo").scaled(12).foregroundStyle(Theme.sub)
             }
             .frame(maxWidth: .infinity)
             VerticalHairline(height: 34)
@@ -282,8 +304,8 @@ struct SessionView: View {
 
     private func cell(_ value: String, _ label: String) -> some View {
         VStack(spacing: 3) {
-            Text(value).font(.system(size: 20, weight: .heavy).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.system(size: 12)).foregroundStyle(Theme.sub)
+            Text(value).scaled(20, .heavy, digits: true).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).scaled(12).foregroundStyle(Theme.sub)
         }
         .frame(maxWidth: .infinity)
     }
@@ -292,7 +314,7 @@ struct SessionView: View {
         let item = e.wrappedValue
         return VStack(spacing: 10) {
             HStack {
-                Text(item.name).font(.system(size: 17, weight: .bold))
+                Text(item.name).scaled(17, .bold)
                 Spacer()
                 Menu {
                     Picker("Descanso", selection: e.rest) {
@@ -301,8 +323,9 @@ struct SessionView: View {
                     Button("Quitar ejercicio", role: .destructive) { exercises.removeAll { $0.id == item.id } }
                 } label: {
                     IconText(icon: "clock", text: "\(item.rest) s", size: 14, bold: false)
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.sub)
+                        .scaled(13, .semibold).foregroundStyle(Theme.sub)
                 }
+                .accessibilityLabel(Text(verbatim: "Descanso de \(item.rest) segundos, opciones"))
             }
             HStack(spacing: 10) {
                 Text("Serie").frame(width: 40, alignment: .leading)
@@ -310,11 +333,11 @@ struct SessionView: View {
                 Text("Reps").frame(maxWidth: .infinity)
                 Text("Hecha").frame(width: 44)
             }
-            .font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.sub)
+            .scaled(11, .semibold).foregroundStyle(Theme.sub)
             ForEach(e.sets) { $s in
                 let number = (item.sets.firstIndex { $0.id == s.id } ?? 0) + 1
                 HStack(spacing: 10) {
-                    Text(verbatim: "\(number)").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.sub)
+                    Text(verbatim: "\(number)").scaled(15, .bold).foregroundStyle(Theme.sub)
                         .frame(width: 40, alignment: .leading)
                     TextField("0", value: $s.kg, format: .number)
                         .keyboardType(.decimalPad).focused($typing).modifier(SetField())
@@ -347,8 +370,9 @@ struct SessionView: View {
                 }
                 .foregroundStyle(Theme.green)
             }
-            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.sub)
+            .scaled(13, .semibold).foregroundStyle(Theme.sub)
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .glass()
     }
 
@@ -361,14 +385,14 @@ struct SessionView: View {
                 HStack(spacing: 14) {
                     Ic("clock", 22, bold: true).foregroundStyle(left > 0 ? Theme.blue : Theme.green)
                     Text(left > 0 ? "Descanso \(Fmt.duration(left.rounded(.up)))" : "¡A la próxima serie!")
-                        .font(.system(size: 18, weight: .bold).monospacedDigit())
+                        .scaled(18, .bold, digits: true)
                     Spacer()
                     if left > 0 {
                         Button("+30 s") { startRest(Int(left) + 30) }.foregroundStyle(Theme.blue)
                     }
                     Button(left > 0 ? "Saltar" : "Listo") { stopRest() }.foregroundStyle(Theme.sub)
                 }
-                .font(.system(size: 15, weight: .semibold))
+                .scaled(15, .semibold)
                 .padding(16)
                 .background(GlassSurface(radius: 24))
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -408,13 +432,21 @@ struct SessionView: View {
     }
 
     private func close() {
-        // Uno ya terminado y sin series hechas no aporta nada.
-        if !live && doneCount == 0 { remove(); return }
+        // Uno ya terminado y sin series hechas no aporta nada, salvo que falte marcarlas.
+        if !live && doneCount == 0 {
+            if pending > 0 { askPending = true } else { remove() }
+            return
+        }
         store()
         dismiss()
     }
 
     private func finish() {
+        typing = false
+        if pending > 0 { askPending = true } else { complete() }
+    }
+
+    private func complete() {
         stopRest()
         // Sin ninguna serie hecha no hay nada para guardar.
         guard doneCount > 0 else { confirmDelete = true; return }
@@ -452,7 +484,7 @@ private struct SetField: ViewModifier {
     func body(content: Content) -> some View {
         content
             .multilineTextAlignment(.center)
-            .font(.system(size: 17, weight: .bold).monospacedDigit())
+            .scaled(17, .bold, digits: true)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
             .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -499,6 +531,13 @@ struct ExercisePicker: View {
     private func choose(_ n: String) { pick(n); dismiss() }
 }
 
+extension Routine {
+    @MainActor
+    func moveToTrash(_ context: ModelContext) {
+        Trash.remove([self], copies: [copy], text: "Rutina eliminada", in: context) { WidgetBridge.refresh(context: context) }
+    }
+}
+
 // MARK: - Editar rutina
 
 struct RoutineEditView: View {
@@ -521,7 +560,7 @@ struct RoutineEditView: View {
                 TextField("Nombre (ej. Piernas)", text: $name)
                 ForEach($exercises) { $e in
                     Section {
-                        Text(e.name).font(.system(size: 16, weight: .bold))
+                        Text(e.name).scaled(16, .bold)
                         Stepper("Series: \(e.sets)", value: $e.sets, in: 1...12)
                         Stepper("Repeticiones: \(e.reps)", value: $e.reps, in: 1...50)
                         Stepper("Descanso: \(e.rest) s", value: $e.rest, in: 15...300, step: 15)
@@ -538,8 +577,7 @@ struct RoutineEditView: View {
                     Section {
                         Button("Eliminar rutina", role: .destructive) {
                             dismiss()
-                            context.delete(routine)
-                            try? context.save()
+                            routine.moveToTrash(context)
                         }
                     }
                 }
@@ -619,7 +657,7 @@ struct StrengthProgressView: View {
                         content(marks(name))
                     } else {
                         Text("Cuando guardes entrenamientos con kilos vas a ver tu progreso acá.")
-                            .font(.system(size: 14)).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
+                            .scaled(14).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
                             .glass()
                     }
                 }
@@ -641,7 +679,7 @@ struct StrengthProgressView: View {
             StatTile(icon: "trend", title: "Máximo estimado", value: marks.map(\.oneRM).max() ?? 0, unit: "kg", color: Theme.green)
         }
         VStack(alignment: .leading, spacing: 10) {
-            Text("Máximo estimado a una repetición").font(.system(size: 14, weight: .bold))
+            Text("Máximo estimado a una repetición").scaled(14, .bold)
             Chart(marks) { m in
                 LineMark(x: .value("Fecha", m.date), y: .value("kg", m.oneRM)).foregroundStyle(Theme.green)
                 PointMark(x: .value("Fecha", m.date), y: .value("kg", m.oneRM)).foregroundStyle(Theme.green)
@@ -653,9 +691,9 @@ struct StrengthProgressView: View {
         VStack(spacing: 0) {
             ForEach(marks.reversed()) { m in
                 HStack {
-                    Text(Fmt.day(m.date)).font(.system(size: 15))
+                    Text(Fmt.day(m.date)).scaled(15)
                     Spacer()
-                    Text(verbatim: "\(m.top.kg.formatted()) kg × \(m.top.reps)").font(.system(size: 15, weight: .bold).monospacedDigit())
+                    Text(verbatim: "\(m.top.kg.formatted()) kg × \(m.top.reps)").scaled(15, .bold, digits: true)
                 }
                 .padding(.vertical, 10)
             }
