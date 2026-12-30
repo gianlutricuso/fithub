@@ -11,6 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Revisar la sintaxis de toda la app
+        run: find FitHub FitHubWidgets Shared -name '*.swift' -print0 | xargs -0 swiftc -frontend -parse
+
       - name: Probar la lógica
         run: |
           swiftc FitHub/Models/FitLogic.swift Shared/SnapshotData.swift Tests/main.swift -o /tmp/pruebas

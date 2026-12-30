@@ -220,24 +220,25 @@ struct GymView: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 14)
             }
             ForEach(list) { v in
-                Button { editing = v } label: { HStack(spacing: 12) {
-                    IconChip(icon: v.automatic ? "pin" : "clock", color: Theme.purple)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(Fmt.day(v.arrival)).scaled(16, .semibold)
-                        Text(verbatim: "\(Fmt.clock(v.arrival)) – \(v.departure.map { Fmt.clock($0) } ?? "en curso")")
-                            .scaled(13).foregroundStyle(Theme.sub)
+                Button { editing = v } label: {
+                    HStack(spacing: 12) {
+                        IconChip(icon: v.automatic ? "pin" : "clock", color: Theme.purple)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Fmt.day(v.arrival)).scaled(16, .semibold)
+                            Text(verbatim: "\(Fmt.clock(v.arrival)) – \(v.departure.map { Fmt.clock($0) } ?? "en curso")")
+                                .scaled(13).foregroundStyle(Theme.sub)
+                        }
+                        Spacer()
+                        if v.needsReview {
+                            Text("Revisar").scaled(11, .bold).foregroundStyle(Theme.orange)
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(Theme.orange.opacity(0.15), in: Capsule())
+                        }
+                        Text(verbatim: "\(Int(v.minutes.rounded())) min").scaled(16, .bold, digits: true)
                     }
-                    Spacer()
-                    if v.needsReview {
-                        Text("Revisar").scaled(11, .bold).foregroundStyle(Theme.orange)
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Theme.orange.opacity(0.15), in: Capsule())
-                    }
-                    Text(verbatim: "\(Int(v.minutes.rounded())) min").scaled(16, .bold, digits: true)
+                    .padding(.vertical, 11)
+                    .contentShape(Rectangle())
                 }
-                .padding(.vertical, 11)
-                .contentShape(Rectangle())
-                } }
                 .buttonStyle(.plain)
                 .contextMenu {
                     Button("Editar horas") { editing = v }

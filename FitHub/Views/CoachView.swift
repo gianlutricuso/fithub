@@ -193,8 +193,7 @@ struct CoachView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(verbatim: "\(Fmt.day(d.date)): " + (!d.logged ? "sin comidas cargadas"
-                        : "\(Int(d.kcal)) kcal, \(ok ? "en tu meta" : diff > 0 ? "arriba de tu meta" : "abajo de tu meta")")))
+                    .accessibilityLabel(Text(verbatim: dayText(d.date, kcal: d.logged ? d.kcal : nil, ok: ok, above: diff > 0)))
                 }
             }
             HStack(spacing: 12) {
@@ -206,6 +205,13 @@ struct CoachView: View {
             .frame(maxWidth: .infinity)
         }
         .glass()
+    }
+
+    /// Lo que dice VoiceOver de cada día.
+    private func dayText(_ date: Date, kcal: Double?, ok: Bool, above: Bool) -> String {
+        guard let kcal else { return "\(Fmt.day(date)): sin comidas cargadas" }
+        let state = ok ? "en tu meta" : above ? "arriba de tu meta" : "abajo de tu meta"
+        return "\(Fmt.day(date)): \(Int(kcal)) kcal, \(state)"
     }
 
     private func tipCard(_ tip: CoachTip) -> some View {
