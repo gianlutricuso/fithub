@@ -38,7 +38,7 @@ struct StrengthSection: View {
             Button("Cancelar", role: .cancel) {}
         }
         .onAppear {
-            if Demo.open == "session" || Demo.open == "finish", active == nil, let r = routines.first { start(r.name, r.exercises) }
+            if Demo.open == "session" || Demo.open == "finish" || Demo.open == "undo-session", active == nil, let r = routines.first { start(r.name, r.exercises) }
             if Demo.open == "progress" { showProgress = true }
             if Demo.open == "routine" { editing = routines.first }
         }
@@ -268,6 +268,9 @@ struct SessionView: View {
             Text("Solo se guardan las series con el tilde.")
         }
         .onAppear {
+            if Demo.open == "undo-session" {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { remove() }
+            }
             guard Demo.open == "finish" else { return }
             for i in 0..<2 where !exercises.isEmpty { exercises[0].sets[i].done = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { finish() }
@@ -424,10 +427,17 @@ struct SessionView: View {
         stopRest()
         dismiss()
         // Se borra cuando la pantalla ya se cerró: mientras tanto todavía lee sus datos.
-        let (ctx, old) = (context, session)
+        let (ctx, old, last) = (context, session, exercises)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
-            ctx.delete(old)
-            try? ctx.save()
+            // Vacío no hay nada que recuperar.
+            guard !last.isEmpty else {
+                ctx.delete(old)
+                try? ctx.save()
+                return
+            }
+            let copy = old.copy
+            copy.exercises = last
+            Trash.remove([old], copies: [copy], text: "Entrenamiento eliminado", in: ctx) { WidgetBridge.refresh(context: ctx) }
         }
     }
 

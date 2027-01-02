@@ -59,6 +59,14 @@ extension Routine {
     }
 }
 
+extension GymSession {
+    var copy: GymSession {
+        let c = GymSession(name: name, start: start, end: end, exercises: exercises)
+        c.id = id
+        return c
+    }
+}
+
 extension WeightEntry {
     var copy: WeightEntry {
         let c = WeightEntry(date: date, kg: kg)

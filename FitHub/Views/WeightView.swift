@@ -48,7 +48,9 @@ struct WeightView: View {
         .modifier(ToastHost())
         .onAppear {
             if Demo.open == "undo", let e = entries.first {
-                Trash.remove([e], copies: [e.copy], text: "Peso eliminado", in: context) { syncProfile() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    Trash.remove([e], copies: [e.copy], text: "Peso eliminado", in: context) { syncProfile() }
+                }
             }
         }
     }

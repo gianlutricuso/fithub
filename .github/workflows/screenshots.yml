@@ -96,6 +96,7 @@ jobs:
           shot 26-arreglo-descartar -tab food -sheet add -open discard
           shot 27-arreglo-terminar -tab gym -open finish
           shot 28-arreglo-deshacer -tab account -open undo
+          shot 29-arreglo-deshacer-fuerza -tab gym -open undo-session
           # Con la letra grande de accesibilidad.
           xcrun simctl ui "$UDID" content_size accessibility-medium
           shot 31-arreglo-letra-hoy -tab today

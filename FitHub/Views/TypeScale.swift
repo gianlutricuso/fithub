@@ -30,10 +30,11 @@ extension View {
 struct AdaptiveRow<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var type
     var spacing: CGFloat = 16
+    var alignment: HorizontalAlignment = .center
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: spacing)) : AnyLayout(HStackLayout(spacing: spacing))
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: alignment, spacing: spacing)) : AnyLayout(HStackLayout(spacing: spacing))
         layout { content() }
     }
 }

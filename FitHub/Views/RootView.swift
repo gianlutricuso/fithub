@@ -120,6 +120,8 @@ struct GlassTabBar: View {
         .padding(6)
         .frame(height: 68)
         .background(GlassSurface(radius: 34))
+        // Oscurece lo que pasa por detrás: los nombres se leen aunque haya un gráfico de color.
+        .background(Capsule().fill(.black.opacity(0.5)))
         .background(Capsule().fill(.ultraThinMaterial))
         .shadow(color: .black.opacity(0.45), radius: 16, y: 12)
         .padding(.horizontal, 14)

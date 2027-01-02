@@ -157,6 +157,7 @@ struct WaterCard: View {
                         Text(verbatim: " de \(goal) ml")
                     }
                     .scaled(13).foregroundStyle(Theme.sub)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer()
                 Button {

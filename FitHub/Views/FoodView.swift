@@ -101,7 +101,7 @@ struct FoodView: View {
                 Text(verbatim: "Meta: \(profile.goal.title.lowercased())")
                     .scaled(13).foregroundStyle(Theme.sub)
                     .padding(.top, 2).padding(.bottom, 10)
-                HStack(spacing: 12) {
+                AdaptiveRow(spacing: 12, alignment: .leading) {
                     macro("P", today.reduce(0) { $0 + $1.protein }, plan.protein, Theme.pink)
                     macro("C", today.reduce(0) { $0 + $1.carbs }, plan.carbs, Theme.orange)
                     macro("G", today.reduce(0) { $0 + $1.fat }, plan.fat, Theme.blue)
@@ -200,12 +200,13 @@ struct FoodRow: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(entry.name).scaled(16, .semibold).lineLimit(1)
+                    Text(entry.name).scaled(16, .semibold).lineLimit(2)
                     if entry.viaClaude { Ic("sparkle", 14).foregroundStyle(Theme.pink) }
                 }
                 Text(verbatim: "\(entry.meal) · P \(Int(entry.protein)) · C \(Int(entry.carbs)) · G \(Int(entry.fat))")
-                    .scaled(12).foregroundStyle(Theme.sub).lineLimit(1)
+                    .scaled(12).foregroundStyle(Theme.sub).lineLimit(2)
             }
+            .multilineTextAlignment(.leading)
             Spacer(minLength: 4)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(verbatim: "\(Int(entry.calories))").scaled(16, .bold, digits: true)

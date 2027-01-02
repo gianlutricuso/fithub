@@ -11,12 +11,15 @@ struct SheetHeader<Leading: View, Trailing: View>: View {
     var body: some View {
         ZStack {
             Text(title).scaled(17, .bold)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, 92)   // lugar para los botones de los costados
             HStack {
                 leading()
                 Spacer()
                 trailing()
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.horizontal, 16)
         .padding(.top, 22)
         .padding(.bottom, 10)
